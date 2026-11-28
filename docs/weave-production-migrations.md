@@ -651,3 +651,63 @@ Afterwards:
 - The four share tables and the personal save, list and delete functions are gone; `weave.load_initiative`,
   `weave.matching_state`, `private.weave_save_document`, `private.weave_listing_shortlist` and
   `private.weave_public_support_listings` remain.
+
+## Project pulse release (draft)
+
+**Not applied. Apply only with the user's yes, after the second review the email-recipient tier asks for.** The
+version `20261129000000` is a placeholder; the file takes the version the connector records on apply, as for the
+releases above.
+
+`20261129000000_weave_project_pulse` matches `supabase/candidates/weave-project-pulse.sql` in Weave (branch
+`claude/d50-project-pulse`) byte for byte. It builds the weekly update the user settled in D50 on 28 November
+2026: a pulse belongs to a linked project with listings currently published, and it is built only from public
+data. What it adds:
+
+- `private.weave_pulse_subscriptions`: one confirmed address per person per project, with a frequency (weekly,
+  every two weeks or monthly), the SHA-256 of its confirmation token while it waits (24 hours) and of its
+  unsubscribe token, and when a signed-in command last checked the subscriber's authority. A group subscription
+  not checked for 90 days lapses, since Platform cannot see a Certified membership end. Row-level security is on
+  with no policies; only the functions below reach it.
+- `private.weave_pulse_outbox`: one row per subscription and week, holding public data only. Platform, not the
+  composer, names the listings a pulse may confirm. The address is read from the subscription when a row is sent,
+  so deleting a subscription leaves no address behind. `private.weave_pulse_confirm_sends` caps confirmation
+  emails at five an hour per person, three a day per address and a hundred an hour in all, counting by a keyed
+  digest of the address the Weave server computes, so it holds no address.
+- `weave_workspace.support_listings.confirmed_at`, set only by "still accurate" and cleared by a trigger when a
+  listing is published again or leaves `published`. Nothing in this release publishes or withdraws a listing.
+- For the workspace runtime only: `weave_workspace.pulse_command` (state, subscribe, frequency, unsubscribe),
+  which checks the session and publish authority as `support_command` does, and `pulse_confirm`,
+  `pulse_unsubscribe` and `pulse_accurate`, which find a row by a token's digest with no session and never say
+  whether another address is subscribed.
+- A new restricted role `weave_pulse_job` for the daily run: `weave_pulse_due`, `_inputs`, `_enqueue`, `_claim`,
+  `_rekey`, `_result` and `_prune`. A send whose lease ran out, or that got no answer, may have arrived, so it is
+  marked `send_unknown` and never sent again; `_rekey` stores a new unsubscribe digest after a change of key. A dedicated login inherits it, provisioned outside SQL as for the index job. The claim
+  re-checks each subscriber's authority and drops a lapsed subscription's pulse unsent; the prune deletes sent
+  pulses after 30 days, expired confirmations and subscriptions whose subscriber can no longer publish.
+
+Tests. `supabase/tests/weave-project-pulse.sql` proves on the CI image: each function's callers and nobody else's,
+no direct table access for any API role, row-level security on, and the restricted job role. Then, through the
+workspace runtime: a viewer, someone with no grant, another DID and an unconfirmed group member are refused; bad
+addresses, token digests and frequencies are refused; a project with no public listing cannot be subscribed to;
+a second confirmation within a minute, a sixth within an hour, a fourth to one address in a day and a hundred
+and first in an hour are refused; a confirmation works once, an
+expired one deletes its address, and the same confirmed address only changes the frequency. Through
+`weave_pulse_job`: only confirmed subscriptions with a public listing are due; the payload is checked and cannot
+name listings; an empty week is recorded; nothing is due twice in a week; a claim leases its row and a result is
+recorded once. "Still accurate" confirms the listings once and leaves every listing as public or withdrawn as it
+was, and a new publication starts unconfirmed. A lost send is marked unknown and not claimed again. A group subscriber
+not checked for 90 days is not due until they open the project again. A suspended editor's pulse is neither due
+nor sent, the link stops working, and the prune deletes the address. An unknown unsubscribe link says it found
+nothing; after a rekey the old link finds nothing and the new one unsubscribes. Unsubscribing by link or signed in
+deletes the address and its pulses, and a subscription goes with its project link.
+
+Proof on `public.ecr.aws/supabase/postgres:17.11.0.011`, as `weave_migration_owner`: all 36 migrations and all 17
+suites pass. Five expectations flipped one at a time each fail the suite, and six guards weakened one at a time in
+the migration (the editor check, the claim's authority check, the payload's key check, the confirmation's expiry,
+the still accurate authority check and the hourly cap) each fail it too, as do six more after an independent
+review: the per-address and overall caps, the 90-day check and its refresh, the lost-send marking and the
+unsubscribe answer.
+
+Order: merge and deploy the Weave change with `WEAVE_PULSE_ENABLED` unset, so the control stays hidden; apply
+this; provision the job login and the settings; verify the sending domain in Resend; then turn sending on for the
+team's own projects first.
