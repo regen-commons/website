@@ -652,14 +652,10 @@ Afterwards:
   `weave.matching_state`, `private.weave_save_document`, `private.weave_listing_shortlist` and
   `private.weave_public_support_listings` remain.
 
-## Project pulse release (draft)
+## Project pulse release
 
-**Not applied. Apply only with the user's yes, after the second review the email-recipient tier asks for.** The
-version `20261129000000` is a placeholder; the file takes the version the connector records on apply, as for the
-releases above.
-
-`20261129000000_weave_project_pulse` matches `supabase/candidates/weave-project-pulse.sql` in Weave (branch
-`claude/d50-project-pulse`) byte for byte. It builds the weekly update the user settled in D50 on 28 November
+`20261128231028_weave_project_pulse` matches `supabase/candidates/weave-project-pulse.sql` in Weave (branch
+`claude/d50-project-pulse`, merged in regen-commons/weave#287) byte for byte. It builds the weekly update the user settled in D50 on 28 November
 2026: a pulse belongs to a linked project with listings currently published, and it is built only from public
 data. What it adds:
 
@@ -711,3 +707,24 @@ unsubscribe answer.
 Order: merge and deploy the Weave change with `WEAVE_PULSE_ENABLED` unset, so the control stays hidden; apply
 this; provision the job login and the settings; verify the sending domain in Resend; then turn sending on for the
 team's own projects first.
+
+The user approved shipping this on 28 November 2026 ("merge both", then "Apply, then merge"), and said the
+`vercel.json` change in regen-commons/weave#287 was fine. #287 merged first (`e9e866e`) and its production deploy
+on Vercel completed before this was applied, with `WEAVE_PULSE_ENABLED` unset. It was applied through the
+Supabase connector, as for the releases above, and the file takes the version the connector recorded.
+
+Before applying, Platform's history held exactly the 35 versions here, through
+`20261128205950_weave_retire_private_data`. No pulse table, the `weave_pulse_job` role or
+`support_listings.confirmed_at` existed, and Platform held 8 published listings.
+
+Afterwards:
+
+- Platform's history holds 36 versions. The SQL recorded for `20261128231028` matches the file byte for byte
+  (SHA-256 `a3904ef4...8a1511`).
+- The three pulse tables exist with row-level security on and no rows. `weave_pulse_job` cannot log in and is
+  neither superuser nor bypasses row-level security; its login is not provisioned yet.
+- Only `weave_workspace_runtime` runs `pulse_command`, and only `weave_pulse_job` runs the daily functions;
+  neither runs the other's, and `anon`, `authenticated` and `service_role` run none. No API role and not the job
+  reads the tables.
+- The 8 published listings are unchanged, compared by a fingerprint of their earlier columns taken before and
+  after, and none has a confirmation date.
