@@ -4,11 +4,13 @@ The kit skills (review, debug, plan, ship, research) read their own section here
 
 ## checks
 
+A review, planning question or readiness check is read-only. A commit request stops at a verified local commit. Use these procedures only for authorized stages. Tracker updates, publication, merges and deployments each need their own authority. Keep read-only checks non-mutating.
+
 ### Guide
 `AGENTS.md` § Workflow and § Rules and their enforcers, then the scoped guide for the surface: `admin/AGENTS.md`, `api/AGENTS.md`, `supabase/AGENTS.md`. `docs/development.md` owns the commands, the fixture server and the dev machine.
 
 ### Base
-The live PR base when one exists, otherwise `origin/main`. Fetch it before computing the change set. `main` is both the integration branch and production: every merge into it deploys the site and its API through Vercel. `develop` is stale since 30 October; never use it as a base.
+The live PR base when one exists, otherwise `origin/main`. Fetch it before publication. Use read-only queries or available refs for checks only. `main` is both the integration branch and production: every merge into it deploys the site and its API through Vercel. `develop` is stale since 30 October; never use it as a base.
 
 ### Command rules
 - Run everything from the repository root with npm scripts (`npm run check`, `npm test`, `npm run smoke`, `npm run dev`). Use npm and `package-lock.json` for dependencies; `bun run dev` is only an alternative launcher.
@@ -214,7 +216,7 @@ none.
 none.
 
 ### Closeout
-Update or remove the task in `docs/work-plan.md`.
+With permission to edit the list, update or remove only the completed task in `docs/work-plan.md`. Do not create a hub or archive.
 
 ### Lifecycle
 none.
