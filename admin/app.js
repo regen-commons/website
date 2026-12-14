@@ -2,6 +2,9 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const messages = {
+    mail_permission_required: "You need council email permission to use Communications.",
+    invalid_mail: "Check the subject and message. Choose a future time to schedule an email.",
+    mail_offline: "The email worker is offline. Save a draft and try again later.",
     invalid_code:
       "That code is invalid or expired. Check the code, or request a new one.",
     invalid_email: "Enter a valid email address.",
@@ -207,6 +210,7 @@
       "load-message",
       "content-management",
       "messages",
+      "communications",
     ])
       $(id).replaceChildren();
     $("retry").hidden = true;
@@ -645,7 +649,7 @@
         if (body) heading.focus();
       } catch (error) {
         if (current !== generation || !signedIn) return;
-        if ([401, 403].includes(error.status)) {
+        if ([401, 403].includes(error.status) && error.code !== "mail_permission_required") {
           showLogin(error.message);
           $("email").focus();
           return;
@@ -842,7 +846,7 @@
       return { ok: true };
     } catch (error) {
       if (current !== generation || !signedIn) return;
-      if ([401, 403].includes(error.status)) {
+      if ([401, 403].includes(error.status) && error.code !== "mail_permission_required") {
         showLogin(error.message);
         $("email").focus();
         return;
@@ -1138,6 +1142,227 @@
     performWrite,
     loadView,
   });
+  function renderMail({ ready, audience, items }) {
+    const root = $("communications");
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const when = (value) =>
+      new Date(value).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+    function button(title, click, primary = false) {
+      const b = node("button", title, primary ? "" : "secondary");
+      b.type = "button";
+      b.addEventListener("click", click);
+      return b;
+    }
+    function compose(item = {}) {
+      root.replaceChildren();
+      if (!ready) root.append(offline());
+      const form = node("form", null, "detail-card");
+      const id = item.id || crypto.randomUUID();
+      const revision = item.revision || 0;
+      const subject = control(form, "subject", "Subject", item.subject, {
+        required: true,
+        max: 160,
+      });
+      const body = control(form, "body", "Message (plain text)", item.body, {
+        required: true,
+        multiline: true,
+        max: 6000,
+      });
+      body.rows = 10;
+      const people = node("details");
+      const count = node("summary");
+      people.append(
+        count,
+        node(
+          "p",
+          "Clear a name to exclude that person. Newly approved individuals are included automatically."
+        )
+      );
+      const excluded = new Set(item.excluded);
+      function recount() {
+        count.textContent =
+          audience.filter((a) => !excluded.has(a.id)).length + " individual recipients now";
+      }
+      for (const person of audience) {
+        const label = node("label");
+        const box = node("input");
+        box.type = "checkbox";
+        box.checked = !excluded.has(person.id);
+        box.onchange = () => {
+          if (box.checked) excluded.delete(person.id);
+          else excluded.add(person.id);
+          recount();
+        };
+        label.append(box, document.createTextNode(" " + person.name));
+        people.append(label);
+      }
+      recount();
+      form.append(people);
+      const time = control(form, "send-at", "Send date and time (" + zone + ")");
+      time.type = "datetime-local";
+      if (item.send_at) {
+        const d = new Date(item.send_at);
+        time.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 16);
+      }
+      const actions = node("div", null, "mail-actions");
+      const preview = node("section");
+      const status = node("p");
+      status.setAttribute("role", "status");
+      const save = (op) => {
+        if (!form.reportValidity()) return;
+        const scheduled = op === "schedule";
+        const date = new Date(time.value);
+        if (scheduled && !(date.getTime() > Date.now())) {
+          status.textContent = "Choose a future date and time.";
+          time.focus();
+          return;
+        }
+        performWrite(
+          form,
+          {
+            action: "council-mail",
+            op,
+            id: op === "test" ? crypto.randomUUID() : id,
+            revision: op === "test" ? 0 : revision,
+            subject: subject.value.trim(),
+            body: body.value.trim(),
+            send_at: scheduled ? date.toISOString() : null,
+            excluded: [...excluded],
+          },
+          () => {
+            if (op === "test")
+              status.textContent =
+                "Test queued for your sign-in email. Check the list for its status.";
+            else loadView();
+          }
+        );
+      };
+      const review = button(
+        "Preview email",
+        () => {
+          if (!form.reportValidity()) return;
+          const heading = node("h3", subject.value.trim());
+          heading.tabIndex = -1;
+          const send = button(
+            item.state === "scheduled" ? "Update schedule" : "Schedule email",
+            () => save("schedule"),
+            true
+          );
+          send.disabled = !ready || !time.value;
+          preview.replaceChildren(
+            heading,
+            node("p", body.value.trim(), "mail-copy"),
+            node("p", "To stop receiving council invitations, reply with “unsubscribe”."),
+            node(
+              "p",
+              time.value
+                ? when(time.value) + " · " + zone + " · " + new Date(time.value).toUTCString()
+                : "Choose a send time above to schedule."
+            ),
+            node(
+              "p",
+              count.textContent + ". Approvals and exclusions are checked again at send time."
+            ),
+            send
+          );
+          heading.focus();
+        },
+        true
+      );
+      const test = button("Send test to me", () => save("test"));
+      test.disabled = !ready;
+      actions.append(
+        review,
+        test,
+        button(item.state === "scheduled" ? "Move to drafts" : "Save draft", () => save("draft")),
+        button("Discard edits", () => loadView())
+      );
+      form.oninput = () => {
+        preview.replaceChildren();
+        status.textContent = "";
+      };
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        review.click();
+      };
+      form.append(actions, preview, status);
+      root.append(form);
+      subject.focus();
+    }
+    function offline() {
+      return node("p", messages.mail_offline);
+    }
+    if (!ready) root.append(offline());
+    root.append(
+      node(
+        "p",
+        "Approved and legacy-active individuals only. Paused and ended memberships are excluded."
+      ),
+      button("Write email", () => compose(), true),
+      button("Refresh status", () => loadView()),
+      node("h2", "Your emails")
+    );
+    if (!items.length) root.append(node("p", "No drafts or scheduled emails yet."));
+    for (const item of items) {
+      const card = node("article", null, "detail-card");
+      const details = node("details");
+      details.append(
+        node("summary", (item.test ? "Test · " : "") + item.subject),
+        node("p", item.body, "mail-copy")
+      );
+      card.append(
+        details,
+        node("p", label(item.state) + (item.send_at ? " · " + when(item.send_at) + " " + zone : ""))
+      );
+      if (Number.isInteger(item.total))
+        card.append(
+          node(
+            "p",
+            item.accepted +
+              " of " +
+              item.total +
+              " accepted by Resend · " +
+              item.delivered +
+              " delivered · " +
+              item.bounced +
+              " bounced"
+          )
+        );
+      if (item.state === "failed")
+        card.append(
+          node("p", "Check the audience and Resend activity before arranging another send.")
+        );
+      if (!item.test && ["draft", "scheduled"].includes(item.state)) {
+        card.append(button("Edit email", () => compose(item)));
+        if (item.state === "scheduled") {
+          const status = node("p");
+          status.setAttribute("role", "status");
+          card.append(
+            button("Cancel send", () => {
+              if (confirm("Cancel this scheduled email?"))
+                performWrite(
+                  card,
+                  {
+                    action: "council-mail",
+                    op: "cancel",
+                    id: item.id,
+                    revision: item.revision,
+                  },
+                  () => loadView()
+                );
+            }),
+            status
+          );
+        }
+      }
+      root.append(card);
+    }
+  }
   function renderMessages(data, detail) {
     const root = $("messages");
     if (detail) {
@@ -1217,12 +1442,14 @@
     const route = location.hash.slice(1),
       detailId = route.startsWith("applications/") ? route.split("/")[1] : null;
     const [resource, contentId, sourceApplicationId] = route.split("/");
+    const mail = resource === "communications";
+    $("communications").hidden = !mail;
     const inbox = resource === "messages";
     $("messages").hidden = !inbox;
     const members = resource === "members";
     const managing = ["seeds", "contributions"].includes(resource);
     $("content-management").hidden = !managing;
-    $("queue").hidden = inbox || managing || members || !!detailId;
+    $("queue").hidden = mail || inbox || managing || members || !!detailId;
     $("members").hidden = !members;
     $("detail").hidden = !detailId;
     $("pagination").hidden = true;
@@ -1250,9 +1477,10 @@
       "seeds",
       "contributions",
       "messages",
+      "communications",
     ])
       $("nav-" + section).removeAttribute("aria-current");
-    (inbox
+    (mail ? $("nav-communications") : inbox
       ? $("nav-messages")
       : managing
         ? $("nav-" + resource)
@@ -1262,6 +1490,16 @@
     ).setAttribute("aria-current", "page");
     $("load-message").textContent = "Loading…";
     try {
+      if (mail) {
+        $("view-title").textContent = "Communications";
+        $("view-description").textContent = "Email individual members and review your previous sends.";
+        const data = await api({ resource });
+        if (current !== generation || !signedIn) return;
+        renderMail(data);
+        $("load-message").textContent = "";
+        if (focusHeading && !menuIsOpen()) $("view-title").focus();
+        return;
+      }
       if (inbox) {
         const data = await api(
           contentId
@@ -1337,7 +1575,7 @@
       if (focusHeading && !menuIsOpen()) $("view-title").focus();
     } catch (error) {
       if (current !== generation) return;
-      if ([401, 403].includes(error.status)) {
+      if ([401, 403].includes(error.status) && error.code !== "mail_permission_required") {
         showLogin(error.message);
         $("email").focus();
         return;

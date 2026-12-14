@@ -870,3 +870,29 @@ textarea:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#communications {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+#communications :is(article, details, h2, section, .mail-actions) {
+  margin-block: 1.25rem;
+}
+#communications summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#communications details label {
+  display: block;
+  padding: 0.5rem 0;
+}
+#communications input[type="checkbox"] {
+  width: auto;
+  min-height: auto;
+}
+#communications button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+.mail-copy {
+  white-space: pre-wrap;
+}

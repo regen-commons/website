@@ -113,6 +113,9 @@ export function createSupabaseProvider({
       if (access !== true) throw new AdminError(403, "steward_required");
       return { id: data.user.id, email: data.user.email };
     },
+    async councilMail(token, p) {
+      return result(await client(token).rpc("council_messages", { p })).data;
+    },
     async signOut(token) {
       const response = await request(`${url}/auth/v1/logout?scope=local`, {
         method: "POST",

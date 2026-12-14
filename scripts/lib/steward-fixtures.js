@@ -226,6 +226,7 @@ export function createStewardFixtures({
       return "manual_review_required";
     return null;
   }
+  const mail = new Map();
   const membership = membershipFixtures({
     members,
     applications,
@@ -265,6 +266,41 @@ export function createStewardFixtures({
       const user = users.get(session.email);
       if (!user?.active) throw new AdminError(403, "steward_required");
       return { id: user.id, email: user.email };
+    },
+    async councilMail(token, p) {
+      const actor = await this.authorize(token);
+      if (p.op === "list")
+        return {
+          ready: true,
+          audience: applications
+            .filter(
+              (a) =>
+                a.applicant_type === "individual" &&
+                ["approved", "legacy_active"].includes(a.review_state) &&
+                !["paused", "ended"].includes(
+                  members.find((m) => m.id === a.member_id)?.membership_status
+                )
+            )
+            .map((a) => ({ id: a.id, name: a.display_name })),
+          items: [...mail.values()].filter((item) => item.author === actor.id).reverse(),
+        };
+      const old = mail.get(p.id);
+      if (
+        (old?.revision ?? 0) !== p.revision ||
+        (old && (old.author !== actor.id || !["draft", "scheduled"].includes(old.state))) ||
+        (p.op === "cancel" && old?.state !== "scheduled")
+      )
+        throw new AdminError(409, "revision_conflict");
+      mail.set(p.id, {
+        ...(p.op === "cancel" ? old : p),
+        author: actor.id,
+        revision: p.revision + 1,
+        state: { schedule: "scheduled", cancel: "cancelled", draft: "draft", test: "simulated" }[
+          p.op
+        ],
+        test: p.op === "test",
+      });
+      return { ok: true };
     },
     async signOut(token) {
       sessions.delete(token);
