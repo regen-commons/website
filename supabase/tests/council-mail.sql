@@ -10,6 +10,12 @@ values ('First','individual','first@example.test','legacy_active','{}'),
 ('Second','individual','second@example.test','pending','{}'),
 ('Org','organization','org@example.test','approved','{}'),
 ('Opt out','individual','omit@example.test','approved','{}');
+insert into public.applications(id,display_name,applicant_type,email,review_state,original_answers) values
+ ('93000000-0000-4000-8000-000000000001','Excluded','individual','exclude@example.test','approved','{}'),
+ ('93000000-0000-4000-8000-000000000002','Bounce','individual','bounce@example.test','approved','{}');
+insert into private.notification_jobs(application_id,channel,status,attempts,provider_message_id) values
+ ('93000000-0000-4000-8000-000000000002','receipt','sent',1,'94000000-0000-4000-8000-000000000001');
+insert into private.email_delivery_outcomes values ('94000000-0000-4000-8000-000000000001','bounced',now());
 insert into private.mail_opt_out values ('omit@example.test');
 set local role anon;
 do $$ begin
@@ -26,10 +32,13 @@ end $$;
 reset role;
 update private.steward_roles set can_send_mail=true;
 set local role authenticated;
-select pg_temp.check_mail(jsonb_array_length(public.council_messages('{"op":"list"}')->'audience')=1);
-select public.council_messages(jsonb_build_object('op','schedule','revision',0,'id',gen_random_uuid(),'subject','Invitation','body','Hi','send_at',now()+interval '1 day'));
+select pg_temp.check_mail(jsonb_array_length(public.council_messages('{"op":"list"}')->'audience')=2);
+select public.council_messages(jsonb_build_object('op','schedule','revision',0,'id',gen_random_uuid(),'excluded',jsonb_build_array('93000000-0000-4000-8000-000000000001'),'subject','Invitation','body','Hi','send_at',now()+interval '1 day'));
 reset role;
 select pg_temp.check_mail(public.council_dispatch('fixture',null,null) is null);
+insert into public.applications(display_name,applicant_type,email,review_state,original_answers,submitted_at) values
+ ('Later','individual','EXCLUDE@example.test','approved','{}',now()+interval '1 minute'),
+ ('Later bounce','individual','BOUNCE@example.test','approved','{}',now()+interval '1 minute');
 update public.applications set review_state='approved' where email='second@example.test';
 update private.council_mail set send_at=now();
 do $$ declare job jsonb; retry jsonb; begin

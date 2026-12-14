@@ -267,7 +267,7 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
       }
       throw new AdminError(404, "not_found");
     } catch (error) {
-      if ([401, 403].includes(error.status))
+      if ([401, 403].includes(error.status) && error.message !== "mail_permission_required")
         res.setHeader("Set-Cookie", cookie());
       // Provider errors may contain personal data. Return/log only our fixed codes.
       return res.status(error instanceof AdminError ? error.status : 503).json({

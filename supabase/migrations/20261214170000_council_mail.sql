@@ -28,10 +28,26 @@ language sql stable set search_path='' as $$
       where c.recipients[array_position(c.accepted,d.provider_message_id)]=lower(trim(a.email)))
     and not exists(select from private.notification_jobs j join private.email_delivery_outcomes d
       on d.provider_message_id=j.provider_message_id and d.outcome='bounced'
-      where j.channel in ('decision','receipt') and j.application_id=a.id)
+      join public.applications original on original.id=j.application_id
+      where j.channel in ('decision','receipt')
+        and lower(trim(coalesce(j.recipient_email,original.email)))=lower(trim(a.email)))
+    and not exists(select from public.applications sibling join public.members linked
+      on linked.id=sibling.member_id where sibling.applicant_type='individual'
+      and lower(trim(sibling.email))=lower(trim(a.email)) and linked.membership_status in ('paused','ended'))
   order by lower(trim(a.email)),a.submitted_at desc,a.id
 $$;
 revoke all on function private.mail_audience() from public,anon,authenticated;
+
+-- Map exclusions back to the current application for the same mailbox.
+-- Preserve the original ID when an address leaves the audience temporarily.
+create function private.mail_exclusions(ids uuid[]) returns uuid[]
+language sql stable set search_path='' as $$
+  select array(select distinct coalesce(current_recipient.id,original.id)
+    from public.applications original left join private.mail_audience() current_recipient
+      on current_recipient.address=lower(trim(original.email))
+    where original.id=any(ids))
+$$;
+revoke all on function private.mail_exclusions(uuid[]) from public,anon,authenticated;
 
 create function private.council_messages(p jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
@@ -47,12 +63,16 @@ begin
     return jsonb_build_object('ready',ready,'audience',coalesce((select jsonb_agg(jsonb_build_object(
       'id',id,'name',name) order by name,id) from private.mail_audience()),'[]'),
       'items',coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at desc) from (
-        select c.id,c.subject,c.body,c.revision,c.state,c.send_at,c.created_at,c.test,c.excluded,
+        select c.id,c.subject,c.body,c.revision,c.state,c.send_at,c.created_at,c.test,
+          case when c.state in ('draft','scheduled') and cardinality(c.excluded)>0
+            then private.mail_exclusions(c.excluded) else c.excluded end excluded,
           cardinality(c.recipients) total,cardinality(c.accepted) accepted,
           (select count(*) from private.email_delivery_outcomes d where d.provider_message_id=any(c.accepted) and outcome='delivered') delivered,
           (select count(*) from private.email_delivery_outcomes d where d.provider_message_id=any(c.accepted) and outcome='bounced') bounced
         from private.council_mail c where c.author=auth.uid()
-        order by c.state in ('draft','scheduled','sending') desc,c.created_at desc limit 100
+        and (c.state in ('draft','scheduled','sending') or c.id in (
+          select recent.id from private.council_mail recent where recent.author=auth.uid()
+          and recent.state in ('accepted','cancelled','failed') order by recent.created_at desc limit 100))
       ) t),'[]'));
   end if;
   if key_id is null or op is null or op not in ('draft','schedule','cancel','test') then
@@ -123,7 +143,7 @@ begin
   end if;
   if c.recipients is null then
     if c.test then c.recipients:=array(select email from auth.users where id=c.author and email_confirmed_at is not null and email is not null);
-    else c.recipients:=array(select address from private.mail_audience() where not(id=any(c.excluded)) order by address);
+    else c.recipients:=array(select address from private.mail_audience() where not(id=any(private.mail_exclusions(c.excluded))) order by address);
     end if;
     if cardinality(c.recipients)=0 then
       update private.council_mail set state='failed',recipients='{}' where id=c.id;

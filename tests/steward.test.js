@@ -552,3 +552,22 @@ test("council email requires a session, valid time and current revision", async 
   assert.equal((await post({ ...command, op: "cancel", revision: 1 }, cookie)).status, 200);
   assert.equal((await post({ ...command, revision: 2 }, cookie)).status, 409);
 });
+
+test("a steward without mail permission keeps their dashboard session", async () => {
+  const handler = createAdminHandler({
+    provider: () => ({
+      async authorize() { return { id: "steward" }; },
+      async councilMail() { throw new AdminError(403, "mail_permission_required"); },
+    }),
+  });
+  const headers = new Map();
+  const result = await handler(
+    { method: "GET", url: "/api/admin?resource=communications",
+      headers: { cookie: "__Host-regen_steward=fixture" } },
+    { setHeader: (key, value) => headers.set(key, value),
+      status: (status) => ({ json: (body) => ({ status, body }) }) }
+  );
+  assert.equal(result.status, 403);
+  assert.equal(result.body.error, "mail_permission_required");
+  assert.equal(headers.has("Set-Cookie"), false);
+});
