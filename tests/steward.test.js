@@ -527,3 +527,28 @@ test("a failed sign-out retains the session only for a retry and never reports s
   assert.match(retry.headers["Set-Cookie"], /Max-Age=0/);
   await assert.rejects(local.authorize(token), (error) => error.status === 401);
 });
+
+test("council email requires a session, valid time and current revision", async () => {
+  const cookie = sessionCookie(await signIn());
+  const command = {
+    action: "council-mail",
+    op: "schedule",
+    id: crypto.randomUUID(),
+    revision: 0,
+    subject: "Members call",
+    body: "Join us",
+    excluded: [],
+    send_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  assert.equal((await post(command)).status, 401);
+  assert.equal((await post(command, cookie, { Origin: "https://outside.example" })).status, 403);
+  assert.equal((await post({ ...command, send_at: "yesterday" }, cookie)).status, 400);
+  assert.equal((await post({ ...command, subject: "Title\nCC: unexpected" }, cookie)).status, 400);
+  assert.equal((await post(command, cookie)).status, 200);
+  assert.equal((await post(command, cookie)).status, 409);
+  const result = await read("?resource=communications", cookie);
+  assert.match(result.headers.get("cache-control"), /no-store/);
+  assert.equal((await result.json()).items[0].state, "scheduled");
+  assert.equal((await post({ ...command, op: "cancel", revision: 1 }, cookie)).status, 200);
+  assert.equal((await post({ ...command, revision: 2 }, cookie)).status, 409);
+});

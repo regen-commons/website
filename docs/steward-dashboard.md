@@ -196,3 +196,46 @@ authority, which fields may become public, source ownership/consent, repeated
 application handling, and notification recipients. Seeds, intake idempotency,
 transactional decision writes, import reconciliation, attachment transfer,
 public cache invalidation, and export/restore rehearsal remain migration work.
+
+## Council communications
+
+Open `/council#communications` and choose **Write email**. Review the current
+names and clear any individual exclusions. The count can change. When the
+worker first claims a due email it selects individual applications with
+`approved` or `legacy_active` review state, including approvals without a linked
+profile. A linked individual may be unconfirmed or active. Paused and ended
+profiles, organizations, recorded opt-outs and known bounces are excluded.
+Each normalized email address gets one envelope. These rules apply only to
+council invitations and do not change membership standing.
+
+Save a draft, send a test to your verified sign-in address, then preview the
+plain text and check both local time and UTC. A test leaves edits unsaved.
+Schedule from the preview. Edit or cancel before dispatch starts. Each sender
+sees their own history. Refresh to see progress. Accepted means Resend returned
+an ID. Delivered and bounced counts come from signed webhooks.
+
+### Enable sending
+
+1. After review, apply the council mail migration through the website's normal
+   release process. An administrator grants `can_send_mail` only on the intended
+   active row in `private.steward_roles`. Removing permission stops future claims.
+2. Configure the existing Supabase URL, publishable key, intake secret, Resend
+   key, sender, monitored reply address and [delivery webhook](resend-delivery-webhooks.md).
+   Set a separate random `COUNCIL_CRON_SECRET` in production. Keep it out of URLs,
+   browser code and job logs.
+3. Use a trusted scheduler with a protected secret store to POST every minute
+   to `https://regencommons.com/api/council-dispatch` with an Authorization Bearer
+   header using that secret. No request body is needed. Only use the canonical
+   production host. Confirm a 200 and a recent tick before scheduling.
+   After five minutes without a tick the dashboard only allows drafts and cancellation.
+4. Verify a test email and webhook with the authorized sender before inviting
+   members. Process unsubscribe replies before sending another invitation.
+   An administrator records the trimmed, lowercase address in
+   `private.mail_opt_out(email)`. This step is manual. Do not import the list
+   into another service or include addresses in logs.
+5. Stop any alternate send of the same invitation before scheduling it here.
+   The worker sends up to 100 separate envelopes per tick. It retries an
+   unconfirmed batch with the same Resend key after two minutes, up to three
+   attempts. An empty audience, revoked sender or delay over an hour stops
+   dispatch. Check Resend before replacing a failed send, since a response
+   may have been lost or earlier batches may already have gone out.

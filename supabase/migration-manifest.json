@@ -181,6 +181,11 @@
       "file": "20261128231028_weave_project_pulse.sql",
       "owner": "platform",
       "sha256": "a3904ef45a869f836ea55cf754894883227e607209b5f0e38e3304874f8a1511"
+    },
+    {
+      "file": "20261214170000_council_mail.sql",
+      "owner": "website",
+      "sha256": "e8be72c2f5929d9c8a2e83f64dbba48d5d45a3f07fd004f55d8708022e45c930"
     }
   ]
 }
