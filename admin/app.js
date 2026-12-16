@@ -811,7 +811,11 @@
       close.addEventListener("click", () => {
         if (!saving()) dialog.close();
       });
-      actions.append(link("Manage profile", "#members/" + member.id), close);
+      const manage = link("Manage profile", "#members/" + member.id);
+      manage.addEventListener("click", (event) => {
+        if (saving()) event.preventDefault();
+      });
+      actions.append(manage, close);
       const card = profileCard(member, membershipUI.onboarding(member, () => {
         changedMember = member;
       }));
