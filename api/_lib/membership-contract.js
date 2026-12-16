@@ -7,6 +7,7 @@ export const membershipActions = [
   "link-profile",
   "set-membership-status",
   "set-profile-visibility",
+  "set-onboarding",
 ];
 export const reviewTransitions = {
   pending: ["approved", "declined", "changes_requested"],
@@ -15,6 +16,7 @@ export const reviewTransitions = {
   declined: ["pending"],
   legacy_active: ["approved", "declined", "changes_requested", "pending"],
 };
+export const onboardingSteps = ["welcomed", "profile_reviewed", "first_contribution"];
 export const membershipStates = ["unconfirmed", "active", "paused", "ended"];
 
 // Keep manual drafts and the fixture in step with the approval transaction.
@@ -77,6 +79,20 @@ export function membershipCommand(body) {
     !uuid.test(body.request_id || "")
   )
     fail();
+  if (body.action === "set-onboarding") {
+    const allowed = ["action", "request_id", "id", "revision", ...onboardingSteps];
+    if (
+      typeof body.request_id !== "string" ||
+      Object.keys(body).some((key) => !allowed.includes(key)) ||
+      onboardingSteps.some((step) => typeof body[step] !== "boolean")
+    ) fail();
+    return {
+      action: body.action,
+      id: id(body.id),
+      revision: revision(body.revision),
+      ...Object.fromEntries(onboardingSteps.map((step) => [step, body[step]])),
+    };
+  }
   const command = {
     action: body.action,
     reason: text(body.reason, 1000, true),

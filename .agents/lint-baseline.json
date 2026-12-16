@@ -125,9 +125,6 @@
       "seed-form.js": 12,
       "seeds.html#inline-1": 1
     },
-    "eslint(prefer-const)": {
-      "scripts/lib/membership-fixtures.js": 1
-    },
     "regen(html-sink)": {
       "learn.html#inline-4": 1,
       "map.html#inline-2": 1,

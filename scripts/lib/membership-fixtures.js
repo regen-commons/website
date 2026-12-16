@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AdminError } from "../../api/_lib/steward-data.js";
-import { profileDraft, reviewTransitions } from "../../api/_lib/membership-contract.js";
+import { onboardingSteps, profileDraft, reviewTransitions } from "../../api/_lib/membership-contract.js";
 
 // Synthetic-only state for the same commands enforced by PostgreSQL in production.
 export function membershipFixtures({
@@ -14,8 +14,11 @@ export function membershipFixtures({
   const requests = new Map(),
     reviewEvents = [],
     memberEvents = [];
+  const onboardingDates = (member = {}) =>
+    Object.fromEntries(onboardingSteps.map((key) => [key + "_at", member[key + "_at"] ?? null]));
   for (const m of members)
     Object.assign(m, {
+      ...onboardingDates(m),
       membership_status: "unconfirmed",
       revision: 1,
       vision: "",
@@ -91,7 +94,7 @@ export function membershipFixtures({
         return structuredClone(prior.result);
       }
       const { action, reason } = command;
-      let item, result, notificationId;
+      let item, notificationId, onboardingEvent;
       const stamp = () => ({
         id: randomUUID(),
         actor_id: actor.id,
@@ -139,6 +142,7 @@ export function membershipFixtures({
           if (command.state === "approved" && !item.member_id) {
             const draft = {
               ...profileDraft(item),
+              ...onboardingDates(),
               id: randomUUID(),
               summary: "",
               vision: "",
@@ -206,6 +210,30 @@ export function membershipFixtures({
             throw new AdminError(400, "profile_type_mismatch");
           recordLink(item, command.member_id);
         }
+      } else if (action === "set-onboarding") {
+        item = members.find((m) => m.id === command.id);
+        requireRevision(item, command.revision, "member_not_found");
+        const before = onboardingDates(item);
+        const event = stamp();
+        for (const step of onboardingSteps) {
+          const key = step + "_at";
+          item[key] = command[step] ? before[key] || event.created_at : null;
+        }
+        const after = onboardingDates(item);
+        if (JSON.stringify(before) === JSON.stringify(after))
+          throw new AdminError(400, "onboarding_unchanged");
+        item.updated_at = event.created_at;
+        item.revision++;
+        onboardingEvent = {
+          id: event.id,
+          actor_label: actor.email,
+          created_at: event.created_at,
+          event_type: "onboarding_changed",
+          revision: item.revision,
+          reason: "Updated the onboarding checklist.",
+          changes: { before, after },
+        };
+        memberEvents.push({ ...onboardingEvent, member_id: item.id, actor_id: actor.id });
       } else if (action === "save-profile") {
         const { organization_ids, ...fields } = command.payload;
         if (
@@ -250,6 +278,7 @@ export function membershipFixtures({
         const isNew = !item;
         if (!item) {
           item = {
+            ...onboardingDates(),
             id: randomUUID(),
             membership_status: "unconfirmed",
             publication_state: "draft",
@@ -307,7 +336,8 @@ export function membershipFixtures({
           changes: { before, after: command.state },
         });
       }
-      result = { id: item.id, revision: item.revision };
+      const result = { id: item.id, revision: item.revision };
+      if (onboardingEvent) result.event = onboardingEvent;
       if (notificationId) result.notification_id = notificationId;
       requests.set(requestId, {
         actor: actor.id,

@@ -288,6 +288,57 @@ test("commands validate fields, URLs, limits and relationships without enabling 
   );
 });
 
+test("stewards can record, retry and correct checklist steps without publishing or changing standing", async () => {
+  const cookie = await signIn();
+  const id = provider.ids.organization;
+  const before = await read("member", id, cookie);
+  const save = {
+    action: "set-onboarding", id, revision: before.member.revision,
+    request_id: randomUUID(), welcomed: true, profile_reviewed: false, first_contribution: true,
+  };
+  assert.equal(before.member.welcomed_at, null);
+  assert.equal(before.member.profile_reviewed_at, null);
+  assert.equal(before.member.first_contribution_at, null);
+  assert.equal((await post(save)).status, 401);
+  assert.equal((await post(save, cookie, "https://other.example")).status, 403);
+  for (const invalid of [
+    { id: "invalid" }, { revision: 0 }, { request_id: "" }, { welcomed: 1 },
+    { profile_reviewed: undefined }, { first_contribution: "yes" },
+    { welcomed_at: "2001-01-01" }, { publication_state: "published" },
+  ]) assert.equal((await post({ ...save, ...invalid }, cookie)).status, 400);
+
+  const response = await post(save, cookie);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  const result = await response.json();
+  assert.equal(result.event.event_type, "onboarding_changed");
+  assert.equal(result.event.actor_label, "steward@example.test");
+  assert.deepEqual(await (await post(save, cookie)).json(), result);
+  assert.equal((await post({ ...save, welcomed: false }, cookie)).status, 409);
+  assert.equal((await post({ ...save, request_id: randomUUID() }, cookie)).status, 409);
+  const directory = await read("members", null, await signIn());
+  const saved = directory.members.find((row) => row.id === id);
+  assert.ok(Date.parse(saved.welcomed_at));
+  assert.ok(Date.parse(saved.first_contribution_at));
+  assert.equal(saved.profile_reviewed_at, null);
+  assert.equal(saved.revision, save.revision + 1);
+
+  const next = { ...save, revision: saved.revision, request_id: randomUUID() };
+  assert.equal((await post(next, cookie)).status, 400);
+  assert.equal((await post({ ...next, profile_reviewed: true, first_contribution: false }, cookie)).status, 200);
+  const detail = await read("member", id, cookie);
+  assert.equal(detail.member.welcomed_at, saved.welcomed_at);
+  assert.ok(detail.member.profile_reviewed_at);
+  assert.equal(detail.member.first_contribution_at, null);
+  assert.equal(detail.history.length, before.history.length + 2);
+  assert.equal(detail.history.at(-1).changes.before.first_contribution_at, saved.first_contribution_at);
+  assert.equal(detail.member.membership_status, before.member.membership_status);
+  assert.equal(detail.member.publication_state, before.member.publication_state);
+  const publicList = await (await fetch(base + "/api/members")).json();
+  assert.ok(publicList.members.some((member) => member.id === id));
+  assert.doesNotMatch(JSON.stringify(publicList), /welcomed_at|profile_reviewed_at|first_contribution_at/);
+});
+
 test("missing sessions, cross-origin posts and revoked roles cannot run membership commands", async () => {
   const body = command({
     action: "set-membership-status",
@@ -328,6 +379,12 @@ test("membership RPC uses the steward token and never the intake capability", as
     membershipCommand(body),
   );
   assert.match(calls[0].url, /rpc\/membership_command$/);
+  await db.membershipCommand("synthetic-steward-token", randomUUID(), {
+    action: "set-onboarding", id: provider.ids.person, revision: 1,
+    welcomed: true, profile_reviewed: false, first_contribution: false,
+  });
+  assert.match(calls[1].url, /rpc\/set_member_onboarding$/);
+  assert.equal(new Headers(calls[1].options.headers).get("Authorization"), "Bearer synthetic-steward-token");
   assert.equal(
     new Headers(calls[0].options.headers).get("Authorization"),
     "Bearer synthetic-steward-token",
