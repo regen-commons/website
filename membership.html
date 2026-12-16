@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Membership documents · Regen Commons</title>
+  <meta name="description" content="Read the membership agreement, contribution protocol and guide to contributing to the Regen Commons library." />
+  <link rel="canonical" href="https://regencommons.com/membership" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Regen Commons" />
+  <meta property="og:title" content="Membership documents · Regen Commons" />
+  <meta property="og:description" content="Read the membership agreement, contribution protocol and guide to contributing to the Regen Commons library." />
+  <meta property="og:url" content="https://regencommons.com/membership" />
+  <meta property="og:image" content="https://regencommons.com/assets/share/join.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Become a Member. Regen Commons." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0D100A" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/fonts.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <script>(function(){try{const t=localStorage.getItem('rc-theme')||'dark';document.documentElement.setAttribute('data-theme',t)}catch {}})()</script>
+  <style>
+    .documents {
+      position: relative;
+      z-index: 2;
+      max-width: 64rem;
+      margin: auto;
+      display: grid;
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 3rem;
+      padding: 7rem var(--pad) 5rem;
+      line-height: 1.7;
+    }
+    .documents nav { position: sticky; top: 6rem; align-self: start; }
+    .documents a { color: var(--forest); text-underline-offset: 0.2em; }
+    .documents nav a { display: block; padding-block: 0.45rem; font: 500 0.88rem/1.5 var(--font-sans); }
+    .documents h1, .documents h2, .documents h3, .documents h4 { font-family: var(--font-display); font-weight: 400; line-height: 1.2; text-wrap: balance; }
+    .documents h1 { font-size: 1.55rem; margin-bottom: 1rem; }
+    .documents h2 { font-size: clamp(1.9rem, 4vw, 2.8rem); font-weight: 300; }
+    .documents h3 { font-size: 1.5rem; margin-top: 2rem; }
+    .documents h4 { font-size: 1.2rem; margin-top: 1.6rem; }
+    .documents p, .documents ul, .documents ol, .documents dl { margin: 0.85rem 0; }
+    .documents ul, .documents ol { padding-left: 1.4rem; }
+    .documents li + li { margin-top: 0.6rem; }
+    .documents :is(article, h4) { scroll-margin-top: 6rem; }
+    .documents article + article { margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--ink-dim); }
+    .documents .version { font: 500 0.8rem/1.5 var(--font-sans); color: var(--ink-mid); }
+    .documents details { border-top: 1px solid var(--ink-dim); padding: 0.8rem 0; }
+    .documents summary { cursor: pointer; font-family: var(--font-display); color: var(--forest); }
+    .documents dt { font: 600 0.9rem/1.4 var(--font-sans); margin-top: 0.7rem; }
+    .documents dd { color: var(--ink-mid); }
+    .capital-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.75rem; }
+    .capital-list div { background: var(--parchment); padding: 0.8rem 1rem; }
+    .documents .capital-list dt { margin-top: 0; }
+    @media (max-width: 920px) {
+      .documents { display: block; padding-top: 5rem; }
+      .documents nav { position: static; margin-bottom: 2rem; }
+    }
+    @media print {
+      .documents { display: block; padding: 0; }
+      .documents nav, .logo-mark, .theme-toggle, .page-nav, .mobile-nav-toggle { display: none; }
+    }
+  </style>
+</head>
+<body data-page="membership">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <a href="/" class="logo-mark" data-easter-egg>
+    <canvas aria-hidden="true" id="logo-canvas" width="76" height="76"></canvas>
+    <span class="logo-mark-label">Regen Commons</span>
+  </a>
+
+  <button class="theme-toggle" id="theme-toggle" aria-label="Toggle light/dark mode">
+    <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+    <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+
+  <nav class="page-nav" aria-label="Site navigation">
+    <a href="/" class="page-nav-dot" data-label="Home" aria-label="Home"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>
+    <a href="/learn" class="page-nav-dot" data-label="Learn" aria-label="Learn"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></a>
+    <a href="/learn#plant" class="page-nav-dot" data-label="Plant" aria-label="Plant"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M5 12H2a10 10 0 0 0 10-10v3a7 7 0 0 1-7 7z"/><path d="M19 12h3a10 10 0 0 1-10-10v3a7 7 0 0 0 7 7z"/></svg></a>
+    <a href="/map" class="page-nav-dot" data-label="Map" aria-label="Map"><svg aria-hidden="true" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></a>
+    <a href="/join" class="page-nav-dot active" data-label="Join" aria-label="Join" aria-current="location"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></a>
+    <a href="/about" class="page-nav-dot" data-label="About" aria-label="About"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></a>
+  </nav>
+
+  <main id="main-content" class="documents" tabindex="-1">
+    <nav aria-label="Membership documents">
+      <h1>Membership documents</h1>
+      <a href="#agreement">Membership agreement</a>
+      <a href="#protocol">Contribution protocol</a>
+      <a href="#capital">Eight forms of capital</a>
+      <a href="#onboarding">Onboarding guide</a>
+    </nav>
+    <div>
+      <article id="agreement" aria-labelledby="agreement-title">
+        <h2 id="agreement-title">Membership agreement</h2>
+        <p class="version">Version 1.0 · May 5, 2026</p>
+        <h3>Context</h3>
+        <p>This Agreement is a simplified governance artifact for the Regen Commons Foundation Period, the phase between initial formation and ratification of the next Membership Agreement. It draws from the Regen Commons Constitution MVP developed through the 2025 Governance Activation process, pared down to what is essential and operational for an initial membership cohort.</p>
+        <p>This Agreement serves as the binding commitment for members during this interim phase, a lighter-weight container that preserves the DNA of the Commons while acknowledging the humbler scale at which we are currently operating.</p>
+        <p>By accepting membership, you consent to the terms of this Agreement and commit to participating in the life of the Commons in good faith.</p>
+        <h3>Freedom to Participate</h3>
+        <p>You are free to take any action that fulfills the Purpose of this organization and the roles that you hold, as long as you do not violate any protocols, and you uphold the values and principles of this Agreement.</p>
+        <h3>Identity</h3>
+        <h4>Who We Are</h4>
+        <p>Regen Commons exists to provide the common ground for pooling and stewarding resources that support regenerative collective action. Rather than being the site of the work itself, the Commons enables it, gathering contributions of knowledge, capital, and care into a shared resource base that members can draw from. By holding these resources in trust and directing them toward regenerative efforts, Regen Commons strengthens the conditions for diverse communities and ecosystems to thrive.</p>
+        <h4>Our Purpose</h4>
+        <p>To provide the common ground for individuals and organizations to pool resources, steward shared identity, and strengthen the foundations for coordinated regenerative action.</p>
+        <h4>Our Mission</h4>
+        <p>To develop and maintain commons-based governance, recognition, and coordination systems that enable individuals and organizations to pool resources and coordinate regenerative action.</p>
+        <h4>Our Values</h4>
+        <p>As members of the Regen Commons, we hold these shared values:</p>
+        <ul>
+          <li><strong>Care</strong>, a grounding responsibility to people, place, and planet</li>
+          <li><strong>Stewardship</strong>, responsibility that transcends ownership or control</li>
+          <li><strong>Transparency</strong>, creating clarity and openness in decisions and processes</li>
+          <li><strong>Reciprocity</strong>, ensuring benefits flow back to those who nurture the commons</li>
+          <li><strong>Plurality</strong>, honoring many expressions of regenerative practice while sustaining coherence</li>
+          <li><strong>Collaboration</strong>, trust in the power of collective intelligence and coordinated action</li>
+          <li><strong>Integrity</strong>, prioritizing what is right for the commons over expedience or control</li>
+        </ul>
+        <h4>Our Worldview</h4>
+        <p><strong>Regenerative (“Regen”)</strong> identity describes a life-centered approach to organizing human and ecological systems in ways that <em>restore, renew, and evolve the capacity of life to thrive in abundance across time.</em></p>
+        <p>It goes beyond sustainability (maintaining the status quo) toward reciprocity and flourishing: not just reducing harm, but actively repairing what has been degraded, strengthening resilience, and creating conditions for planetary well-being.</p>
+        <p>In practice, being regenerative means designing economies, cultures, and governance structures that produce dynamic equilibrium between human and natural systems through alignment with living-systems principles, and embed justice, equity, cohesion, belonging, trust, consent and interconnection at each level and scale of interaction.</p>
+        <p>Regen is both a <strong>worldview</strong> and a <strong>practice</strong>:</p>
+        <ul>
+          <li>A worldview that shifts from extraction to reciprocity, from scarcity to abundance, from isolated fixes to whole-systems flourishing.</li>
+          <li>A practice of cultivating relationships, institutions, and infrastructures that center care for people, place, and planet.</li>
+        </ul>
+        <h3>Structure</h3>
+        <h4>Roles</h4>
+        <p>During the Foundation Period, the phase between initial formation and ratification of the next Membership Agreement, the Commons operates with a minimal role structure:</p>
+        <p><strong>Member</strong>. A recognized participant in the Commons who tends to the social and cultural fabric of the Commons through contribution, facilitation, onboarding, relationship-building, and care work. Members may be individuals or organizations. During the Foundation Period, members may participate in community calls, contribute to discussions, provide advisory input on strategy and access shared resources. Members are expected to uphold the values of this Agreement, engage in collective sensemaking, disclose conflicts of interest, and contribute to shared learning. Organizational members participate through a designated representative and hold one membership regardless of the organization's size.</p>
+        <p><strong>Steward</strong>. An elected member with additional governance responsibilities during the Foundation Period. Stewards guide strategic direction, facilitate membership admission, and ensure operational continuity. The current steward council is composed of the founding stewards who initiated this phase. Steward terms and selection processes will be formalized as the Commons matures.</p>
+        <p><em>Additional roles (Operator, Project Lead, Licensed Partner) are defined in the Constitution MVP document and may be activated as the Commons grows. For now, these remain as scaffolding for future use.</em></p>
+        <h4>Membranes</h4>
+        <p><strong>Steward Council</strong>. The stewards operate as the primary decision-making body during the Foundation Period. The council holds authority over operational, advisory, and consent-level decisions as described in the Decision-Making Protocol. It meets regularly (currently bi-weekly), with all decisions documented and shared with the community. Task leads report to the council and operate within its mandate.</p>
+        <p><strong>Commons Member Assembly</strong>. All members (including stewards) compose the Assembly. The Assembly convenes monthly for community calls covering updates, input, relationship-building, and collective sensemaking. During the Foundation Period, the Assembly serves in an advisory capacity, the steward council may seek its input on significant decisions, but decision-making authority rests with the council.</p>
+        <h3>Protocols</h3>
+        <h4>Membership Protocol</h4>
+        <p><strong>Admission</strong>: Members, whether individuals or organizations, are admitted through steward invitation, application review, and lazy consent. Each steward may nominate 1–3 candidates per quarterly cohort. Candidates complete an application and are reviewed by the steward council using the Assessment Framework. The council may seek input from existing members during a review window. Admission is determined by steward council consent. Organizational members designate a representative at the time of application who participates in Commons life on the organization's behalf.</p>
+        <p><strong>Onboarding</strong>: New members participate in 2–3 cohort onboarding sessions covering the Commons' purpose, values, governance processes, and cultural norms. Onboarding is designed to build shared understanding and relational familiarity among cohort members.</p>
+        <p><strong>Good Standing</strong>: Members maintain good standing by participating in community life (calls, async engagement, or project contributions), upholding this Agreement, and engaging constructively with collective processes. Sustained inactivity may result in a check-in from the steward council.</p>
+        <p><strong>Exit</strong>: Members may depart voluntarily at any time by notifying the steward council. The council may also initiate an exit process for members whose conduct is inconsistent with this Agreement, following the Conflict Transformation Protocol. Upon exit, access to member-only resources is adjusted accordingly.</p>
+        <h4>Decision-Making Protocol</h4>
+        <p>During the Foundation Period, the steward council serves as the primary decision-making body for the Commons. Decisions follow a tiered approach based on scope and impact, all anchored in the council's authority:</p>
+        <p><strong>Operational decisions</strong> (day-to-day matters, scheduling, minor resource allocation) may be carried out by task leads, members who volunteer to take responsibility for specific pieces of work. Task leads, Stewards who agree to take on tasks determined by the Steward Council, operate on short time horizons and report back to the steward council for review and approval. The council retains oversight and may redirect work as needed.</p>
+        <p><strong>Advisory decisions</strong> (mid-level decisions affecting multiple members or workstreams) are made by the steward council after seeking input from affected parties and domain knowledge holders. Any member may surface relevant perspectives, but the council holds responsibility for the decision.</p>
+        <p><strong>Consent decisions</strong> (membership admission, policy changes, significant resource commitments) require that no steward council member present a substantive, reasoned objection. The council may seek advisory input from the Commons Member Assembly, but the decision rests with the council during the Foundation Period. Objections within the council are integrated through dialogue, not overridden by vote.</p>
+        <p><strong>Constitutional decisions</strong> (changes to this Agreement, changes to Purpose or Values) require full steward council consent through a structured process with an extended reflection period of no less than seven days. The council solicits input from the Commons Member Assembly before finalizing, though the Assembly's role remains advisory during the Foundation Period. The amendment proceeds only if no substantive objections remain after integration attempts. A blocked amendment may be put to a vote or resubmitted with feedback integrated. If a vote occurs, the amendment may not be re-proposed for a minimum of 30 days.</p>
+        <h4>Contribution Protocol</h4>
+        <p><em>To be developed.</em> During the Foundation Period, contribution expectations are intentionally lightweight. Members are expected to participate in the life of the Commons in whatever way is authentic and sustainable for them. A more detailed contribution protocol, including what constitutes a "first contribution" and how contributions are recognized, will be collaboratively designed during this phase and formalized before the next phase.</p>
+        <h4>Conflict Transformation Protocol</h4>
+        <p>When tensions arise between members, the Commons follows a graduated path:</p>
+        <p><strong>Dialogue</strong>: The parties involved are encouraged to engage directly, with care and good faith, to surface the tension and seek mutual understanding.</p>
+        <p><strong>Facilitated Conversation</strong>: If direct dialogue doesn't resolve the tension, either party may request a facilitated conversation with a Gardener or another trusted member.</p>
+        <p><strong>Steward Council Mediation</strong>: For tensions that affect the broader community or involve potential violations of this Agreement, the steward council convenes a mediation process with the aim of restoring right relationship.</p>
+        <p><strong>Exit or Boundary-Setting</strong>: In cases where mediation fails or a member's conduct is fundamentally incompatible with the Commons' values, the steward council may determine exit or modified participation terms through its consent process.</p>
+        <p><em>The full Conflict Transformation Protocol from the Constitution MVP document provides additional depth and may be activated as needed.</em></p>
+        <h3>What This Agreement Does Not Cover</h3>
+        <p>This Agreement intentionally omits several elements present in the full Constitution that are not yet operational:</p>
+        <ul>
+          <li><strong>On-chain governance infrastructure</strong> (credential issuance, registry, Hats protocol), to be implemented when technical infrastructure is ready</li>
+          <li><strong>Asset protocols</strong> (IP contribution, licensing, brand stewardship), to be developed as common pool resources are formalized</li>
+          <li><strong>Sortition-based governance selection</strong>, steward selection will transition to sortition as the membership base grows</li>
+          <li><strong>Financial protocols</strong> (treasury management, funding allocation), to be developed when financial infrastructure is established</li>
+        </ul>
+        <p>These elements remain in the full Constitution as scaffolding. They represent the direction of travel, not current requirements.</p>
+        <h3>Acceptance</h3>
+        <p>By accepting membership in the Regen Commons, I affirm that:</p>
+        <ul>
+          <li>I have read and understand this Agreement</li>
+          <li>I share the purpose, vision, values, and worldview described here</li>
+          <li>I commit to participating in the Commons in good faith</li>
+          <li>I consent to the protocols described in this Agreement, including conflict transformation processes</li>
+          <li>I understand that this is a living agreement that will evolve through collective deliberation</li>
+        </ul>
+        <p><em>This document is a living artifact intended to evolve through steward council deliberation and membership feedback. It is derived from the Regen Commons Constitution MVP and will be reconciled with the full Constitution as the Commons matures.</em></p>
+      </article>
+
+      <article id="protocol" aria-labelledby="protocol-title">
+        <h2 id="protocol-title">Contribution protocol</h2>
+        <p class="version">Version 1.0 · May 5, 2026</p>
+        <p>Contribution is one of the core ways Regen Commons comes alive.</p>
+        <p>The commons grows through what members bring into it: knowledge, relationships, tools, practices, infrastructure, care, and other forms of value that can be shared, stewarded, and built on over time. This protocol is here to make that process more legible. It helps members understand what contribution can look like, how it is held, and how it begins during Cohort 1.</p>
+        <p>This is an evolving framework. It is meant to be usable now, while leaving room for the process to evolve through practice.</p>
+        <h3>Guiding Principles</h3>
+        <p>Contribution is a two-way relationship from the start. <strong>Reciprocity</strong> is one of the protocol's guiding principles: members give into the commons, and the commons gives back. When you contribute into the commons, the commons commits in return to:</p>
+        <ul>
+          <li><strong>Honour your work</strong>, attribute it clearly, witness what it took to make, and hold it with care.</li>
+          <li><strong>Carry it forward</strong>, connect your work to aligned peers and other commons assets, so it meets work it would otherwise never meet, and reaches people who would otherwise never find it.</li>
+          <li><strong>Open the common pool to you</strong>, at admission, you receive access to everything other members and the commons itself have pooled: knowledge, methodologies, tools, relationships, infrastructure, ongoing work. Contribute into the commons, and the commons opens to you. The richer the commons grows, the more substantial this exchange becomes.</li>
+          <li><strong>Share stewardship where the contribution invites it</strong>, as your contribution matures and integrates into commons life, the commons takes on its share of carrying it. How this looks depends on the tier, the asset's maturity, and your ongoing relationship with the work, real but contextual, not a blanket promise.</li>
+          <li><strong>Develop ways to resource contributions over time</strong>, as the commons matures, develop structured ways to recognise and resource the people whose work keeps it alive (peer crediting, retrospective reward, maintenance support). The intention is foundational from day one; specific mechanisms are deferred to the full protocol.</li>
+        </ul>
+        <p>What enters the commons shapes what the commons becomes; where your work enters shapes what your work becomes. The promise runs in both directions.</p>
+        <h3>Before You Start: Three Things to Understand</h3>
+        <p>Three concepts shape what this form asks of you. Each is described briefly here; the full reasoning lives in the <em>Member Contribution Protocol</em> document.</p>
+        <h4 id="tiers">1. Four tiers of depth</h4>
+        <p>Every asset-form contribution enters the commons at one of four depths. These are not a hierarchy you have to climb, each is a valid first contribution. They make the relationship between your asset and the commons explicit.</p>
+        <p>The four tiers map onto a more fundamental binary the commons uses for talking about its library, <strong>Indexed</strong> (assets present under terms <em>you</em> set) and <strong>Within</strong> (assets governed by terms the <em>commons</em> has set for itself). Tiers 1 and 2 are Indexed; Tiers 3 and 4 are Within.</p>
+        <p>Pledging at Tier 2, 3, or 4 signals additional alignment and intent toward the commons. It is celebrated, not required. Tier 1 is a fully meaningful first contribution.</p>
+        <details>
+          <summary>Tier 1, Indexed</summary>
+          <dl>
+            <dt>What it is</dt><dd>An aligned asset, project, or body of work is surfaced in the commons library.</dd>
+            <dt>Who owns it</dt><dd>Contributor retains full ownership.</dd>
+            <dt>Who sets the terms</dt><dd>Contributor or any existing license already attached to the asset.</dd>
+            <dt>What the commons gets</dt><dd>Discoverability, cross-pollination, and a signal of what the member cares about.</dd>
+            <dt>What the member gets</dt><dd>Visibility to aligned peers and potential collaboration.</dd>
+            <dt>Type of access</dt><dd>Publicly available or member-visible, depending on the contributor’s terms.</dd>
+            <dt>Reuse / remix rights</dt><dd>Only if existing license or contributor terms allow it.</dd>
+            <dt>Brand application</dt><dd>Contributor branding remains primary. No co-branding.</dd>
+            <dt>Typical use case</dt><dd>Public projects or knowledge bodies the member wants surfaced, but not extended further.</dd>
+            <dt>Can it be removed?</dt><dd>Yes. The library entry can be removed at any time.</dd>
+            <dt>On member exit</dt><dd>Library entry is removed. Contributor retains everything.</dd>
+            <dt>Cohort 1 reality</dt><dd>Fully actionable now.</dd>
+            <dt>Best shorthand</dt><dd>Visible through the commons.</dd>
+          </dl>
+        </details>
+        <details>
+          <summary>Tier 2, Member-Privileged</summary>
+          <dl>
+            <dt>What it is</dt><dd>An asset is surfaced in the library, with additional member-specific access or use rights extended to commons members.</dd>
+            <dt>Who owns it</dt><dd>Contributor retains full ownership.</dd>
+            <dt>Who sets the terms</dt><dd>Contributor or existing license, plus additional access rules for commons members.</dd>
+            <dt>What the commons gets</dt><dd>Member-specific access or use rights beyond what is otherwise publicly available.</dd>
+            <dt>What the member gets</dt><dd>A visible signal of deeper alignment, while retaining full discretion and control.</dd>
+            <dt>Type of access</dt><dd>Either deeper access to a public asset or member-gated access to the asset itself.</dd>
+            <dt>Reuse / remix rights</dt><dd>Only if contributor terms allow it. Member access does not automatically mean remix rights.</dd>
+            <dt>Brand application</dt><dd>Same as Tier 1. Library may note “member-privileged” status, but no co-branding.</dd>
+            <dt>Typical use case</dt><dd>Public or gated assets where commons members receive privileged access.</dd>
+            <dt>Can it be removed?</dt><dd>Yes. The library entry can be removed and privileged access withdrawn at any time.</dd>
+            <dt>On member exit</dt><dd>Library entry is removed, privileged access is withdrawn, contributor retains everything.</dd>
+            <dt>Cohort 1 reality</dt><dd>Fully actionable now.</dd>
+            <dt>Best shorthand</dt><dd>Visible through the commons, with extra member access.</dd>
+          </dl>
+        </details>
+        <details>
+          <summary>Tier 3, Licensed (currently a pledge)</summary>
+          <dl>
+            <dt>What it is</dt><dd>An asset is licensed into the commons under the Regen Commons Unified License.</dd>
+            <dt>Who owns it</dt><dd>Contributor retains ownership.</dd>
+            <dt>Who sets the terms</dt><dd>Commons, through RCUL.</dd>
+            <dt>What the commons gets</dt><dd>Genuine compositional value: the commons can build on, remix, and adapt the asset under shared terms.</dd>
+            <dt>What the member gets</dt><dd>Their work amplified through the commons under shared governance-aligned terms.</dd>
+            <dt>Type of access</dt><dd>Governed access under RCUL terms.</dd>
+            <dt>Reuse / remix rights</dt><dd>Commons can build on and remix under RCUL.</dd>
+            <dt>Brand application</dt><dd>Optional co-branding under commons brand guidance.</dd>
+            <dt>Typical use case</dt><dd>Assets ready to enter the commons’ governed resource pool under a shared license.</dd>
+            <dt>Can it be removed?</dt><dd>Not simply removable once licensed in; governed by RCUL terms.</dd>
+            <dt>On member exit</dt><dd>Existing commons-derived work continues under RCUL; commons can continue building on it under license terms.</dd>
+            <dt>Cohort 1 reality</dt><dd>Accepted as a pledge until RCUL is ratified.</dd>
+            <dt>Best shorthand</dt><dd>In the commons under shared license.</dd>
+          </dl>
+        </details>
+        <details>
+          <summary>Tier 4, Fully Contributed (currently a pledge)</summary>
+          <dl>
+            <dt>What it is</dt><dd>An asset is fully transferred into the commons through IP ownership transfer.</dd>
+            <dt>Who owns it</dt><dd>Commons owns the asset.</dd>
+            <dt>Who sets the terms</dt><dd>Commons, through ownership and its governance framework.</dd>
+            <dt>What the commons gets</dt><dd>A commons-owned asset that becomes part of the durable shared pool.</dd>
+            <dt>What the member gets</dt><dd>Distribution, maintenance, and governance carried by the commons, plus shared ownership in the wider commons asset pool.</dd>
+            <dt>Type of access</dt><dd>Fully held within the commons.</dd>
+            <dt>Reuse / remix rights</dt><dd>Commons has full stewardship and governance rights.</dd>
+            <dt>Brand application</dt><dd>Commons brand becomes primary, with originating member attributed.</dd>
+            <dt>Typical use case</dt><dd>Foundational assets the contributor wants the commons to own and steward.</dd>
+            <dt>Can it be removed?</dt><dd>No. Once transferred, it remains with the commons.</dd>
+            <dt>On member exit</dt><dd>Asset remains with the commons; contributor exit does not affect ownership.</dd>
+            <dt>Cohort 1 reality</dt><dd>Accepted as a pledge until the commons legal entity is formed.</dd>
+            <dt>Best shorthand</dt><dd>Owned by the commons.</dd>
+          </dl>
+        </details>
+        <h4 id="capital">2. Eight forms of capital</h4>
+        <p>We understand contribution broadly.</p>
+        <p>Not every contribution looks the same, and not every contribution needs to take the form of formal IP transfer. Some members may bring a framework, dataset, methodology, or tool. Others may bring relationships, cultural practice, strategic guidance, care work, facilitation, or funding pathways.</p>
+        <p>To help name this breadth, Regen Commons draws on the <strong>Eight Forms of Capital</strong> (Roland &amp; Landua, 2011):</p>
+        <dl class="capital-list">
+          <div><dt>Intellectual</dt><dd>knowledge, research, methodologies, frameworks, IP</dd></div>
+          <div><dt>Social</dt><dd>networks, relationships, introductions, trust bridges</dd></div>
+          <div><dt>Cultural</dt><dd>practices, narratives, rituals, ways of being</dd></div>
+          <div><dt>Experiential</dt><dd>lived know-how, facilitation skill, embodied practice</dd></div>
+          <div><dt>Material</dt><dd>tools, infrastructure, physical resources</dd></div>
+          <div><dt>Living</dt><dd>land, ecosystems, biological systems stewarded</dd></div>
+          <div><dt>Financial</dt><dd>funding, grants, treasury contributions</dd></div>
+          <div><dt>Spiritual</dt><dd>care, integrity, presence, moral authority</dd></div>
+        </dl>
+        <p>These forms are a lens, not a checklist. The aim is not to reduce contribution to one metric, but to help members and stewards recognize the different kinds of value that can strengthen the commons.</p>
+        <h4 id="growth">3. Growth stage</h4>
+        <p>Every asset has a stage of development. The commons uses four stages, drawn from digital-garden traditions and open-source graduation models. Across all stages, one principle applies: <strong>stage is demonstrated</strong>, the signals are observable, not asserted.</p>
+        <ul>
+          <li><strong>Seed</strong> (proposed or early-stage; not yet tested in practice.) A Seed is an asset planted in the commons as a signal of intent. You've named it, articulated why it matters, and committed to tending it, but it's raw, partial, or untested. A Seed might be a title and a few bullet points, a draft framework, a stub linking to an external source, or a concept you've articulated but not yet applied. Not every Seed needs to grow; some exist simply to mark that a topic is on the commons' radar. <em>Most first contributions enter at Seed stage, and that is welcomed.</em></li>
+          <li><strong>Sprout</strong> (in development; being shaped, tested, or engaged with by others.) A Sprout has begun to find traction. You're iterating on it, testing it in use, or other members are engaging with it (using it, referencing it, offering feedback, contributing back). Structure is emerging; the purpose and scope are clearer than at Seed. The shift from Seed to Sprout is marked not by polish but by visible tending, <em>things are happening around the asset</em>.</li>
+          <li><strong>Flowering</strong> (active and available; in use by people beyond the contributor.) A Flowering asset is coherent, stewarded, and actively used. Other people rely on it, build with it, or reference it in their own work. Its value is <strong>proven in use</strong>, not anticipated. The asset can be understood and built on without deep context from you, and someone other than you is willing to depend on it. At Flowering, the commons can compose with the asset as a reliable building block.</li>
+          <li><strong>Tree</strong> (mature and established; other work depends on it.) A Tree asset is foundational. Other commons work depends on it, cites it, or is structured around it. It is a <strong>connective hub</strong>, removing it would leave gaps across multiple parts of the commons. Tree status is earned through the weight of what depends on the asset, not through any intrinsic quality of the asset in isolation. A Tree-stage asset can survive the departure of its original contributor, because the commons has internalised responsibility for it.</li>
+        </ul>
+        <p>You self-assign a stage; the steward council sense-checks it at intake. There is no penalty for being a Seed, many of the most generative contributions arrive as Seeds, and the journey from Seed to Tree is the point.</p>
+        <h3>Contribution Protocol in Practice</h3>
+        <ol>
+          <li>Use the <a href="#onboarding">contribution onboarding guide</a> to prepare your offering with your steward.</li>
+          <li>The steward council reviews the contribution and appropriately indexes it on the Library. The contribution will now be visible through the Regen Commons Web interface.</li>
+          <li>For Tier 1 and Tier 2 contributions, you can revoke visibility by communicating your desire to the steward council.</li>
+          <li>Members will be able to access, use, and build on your contribution according to the terms set at the time of contribution and the tier through which it enters the commons.</li>
+        </ol>
+        <p>The Regen Commons Unified License is currently under development, which means Tier 3 and Tier 4 contribution pathways cannot yet be rolled out in their full form. For now, contributions at these tiers will be accepted as pledges, with the appropriate RCUL license framework and governance terms coming into effect once they are formalized.</p>
+        <p><a href="/feedback">Share feedback on the protocol</a></p>
+      </article>
+
+      <article id="onboarding" aria-labelledby="onboarding-title">
+        <h2 id="onboarding-title">Contribution onboarding guide</h2>
+        <p class="version">Adapted from the onboarding form · Draft 0.2 · May 2026</p>
+        <p>This guide covers a specific contribution to the library. It’s separate from your application. You don’t need to complete a second form here.</p>
+        <p>The draft asks you to work through seven questions with your nominating steward.</p>
+        <ol>
+          <li><strong>What are you sharing?</strong> Give the contribution a title, a short description and a link if you have one. Who might find it useful?</li>
+          <li><strong>What kind of contribution is it?</strong> It might be technology, knowledge, branding and intellectual property, infrastructure or a combination.</li>
+          <li><strong>What does it bring to the Commons?</strong> Choose any of the <a href="#capital">eight forms of capital</a> that fit.</li>
+          <li><strong>How may others use it?</strong> Choose a <a href="#tiers">tier</a>, describe the existing license and explain any additional access or rights for members. The last two tiers are pledges.</li>
+          <li><strong>How far along is it?</strong> Choose a <a href="#growth">growth stage</a> and give an example of what you’ve tested or how others use it.</li>
+          <li><strong>How should people care for it?</strong> Explain what you hope others will do, how to give credit and who they should consult before using it.</li>
+          <li><strong>Who will steward it?</strong> Give your name and the name of your nominating steward.</li>
+        </ol>
+        <h3>What happens next</h3>
+        <p>Your nominating steward reviews the contribution with the council. They consider its stage, terms and any care instructions. After admission or council review, you and your steward finalize the library entry together. You can introduce it to other members during onboarding.</p>
+        <p>For help, talk to your nominating steward or <a href="/about#contact-form">contact the council</a>.</p>
+      </article>
+    </div>
+  </main>
+  <script src="/logo-canvas.js"></script>
+  <script src="/script.js"></script>
+</body>
+</html>

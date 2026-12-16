@@ -1,6 +1,6 @@
 # Regen Commons website
 
-Five public HTML pages and a separate `/council` steward dashboard, with Vercel
+Public HTML pages and a separate `/council` steward dashboard, with Vercel
 functions for data access. This branch uses Supabase PostgreSQL and Auth for
 public reads/intake and the steward desk, including Seeds and Contributions
 management. Optional intake notices use Resend and the separate Telegram agent.
@@ -50,7 +50,8 @@ checks; provider delivery needs a separately configured integration environment.
 | Narrative onboarding and seed entry | `learn.html` |
 | Member graph and contributions library | `map.html` |
 | Seed planting experience | `seeds.html` |
-| Six-step membership application | `join.html` |
+| Six-step individual membership application | `join.html` |
+| Membership agreement, contribution protocol and onboarding guide | `membership.html` |
 | Steward login, applications, and member review | `council.html`, `admin/`, `api/admin.js` |
 | Shared interactions and styling | `script.js`, `style.css` |
 | Canvas animations | `canvas.js`, `logo-canvas.js` |

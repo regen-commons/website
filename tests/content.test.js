@@ -233,14 +233,28 @@ test("contribution creation is immediately public and repeatable; edits preserve
     ),
   );
 });
-test("membership requests remain private and arrive in the same Supabase fixture queue", async () => {
+test("individual applications prefill the same private draft before and after approval", async () => {
   const body = {
-    "full-name": "Synthetic new organization",
-    email: "org@example.test",
-    "applicant-type": "organization",
+    "full-name": "Synthetic new member",
+    email: "applicant@example.test",
+    "applicant-type": "individual",
+    "preferred-contact": "Signal @synthetic",
+    location: "River valley",
+    website: "https://example.test/garden",
+    "contribution-area": ["knowledge-sharing", "other", "communications"],
+    "contribution-area-other": "Private free text",
+    "regen-relationship": "Private story",
     "closing-notes": "Private original answer",
   };
   const headers = { "Idempotency-Key": randomUUID() };
+  for (const contact of [[], "x".repeat(301)]) {
+    const invalid = { ...body, "preferred-contact": contact };
+    assert.equal((await post("/api/apply", invalid, null, headers)).status, 400);
+  }
+  assert.equal(
+    (await post("/api/apply", { ...body, "applicant-type": "organization" }, null, headers)).status,
+    400,
+  );
   assert.equal((await post("/api/apply", body, null, headers)).status, 200);
   assert.equal((await post("/api/apply", body, null, headers)).status, 200);
   const cookie = await signIn(),
@@ -251,10 +265,10 @@ test("membership requests remain private and arrive in the same Supabase fixture
       )
     ).json();
   assert.equal(queue.total, 1);
-  assert.equal(queue.applications[0].applicant_type, "organization");
+  assert.equal(queue.applications[0].applicant_type, "individual");
   assert.doesNotMatch(
     JSON.stringify(queue),
-    /Private original answer|org@example.test/,
+    /Private original answer|applicant@example.test|Signal/,
   );
   const privateRead = await (
     await get(
@@ -262,13 +276,88 @@ test("membership requests remain private and arrive in the same Supabase fixture
       cookie,
     )
   ).json();
-  assert.equal(
-    privateRead.application.original_answers["closing-notes"],
-    body["closing-notes"],
-  );
+  const { application, draft } = privateRead;
+  assert.equal(privateRead.profile, null);
+  const publicBefore = await (await get("/api/members")).json();
+  assert.ok(!publicBefore.members.some((m) => m.name === body["full-name"]));
+  assert.deepEqual(application.original_answers, body);
+  assert.deepEqual(draft, {
+    name: body["full-name"],
+    member_type: "individual",
+    location: body.location,
+    website: body.website,
+    contribution_areas: ["Knowledge sharing", "Communications"],
+  });
+  const approve = {
+    action: "review-application",
+    request_id: randomUUID(),
+    id: application.id,
+    revision: application.revision,
+    state: "approved",
+    reason: "Council consent",
+    applicant_message: "",
+  };
+  const decision = await post("/api/admin", approve, cookie);
+  assert.equal(decision.status, 200);
+  assert.deepEqual(await (await post("/api/admin", approve, cookie)).json(), await decision.json());
+  const details = await (await get(`/api/admin?resource=application&id=${application.id}`, cookie)).json();
+  assert.equal(details.application.revision, 2);
+  assert.deepEqual(details.application.original_answers, body);
+  assert.equal(details.profile.id, details.application.member_id);
+  assert.equal(details.profile.publication_state, "draft");
+  assert.equal(details.profile.membership_status, "unconfirmed");
+  for (const key of Object.keys(draft)) assert.deepEqual(details.profile[key], draft[key]);
+  assert.doesNotMatch(JSON.stringify(details.profile), /Private|Signal|applicant@/);
+  const directory = await (await get("/api/admin?resource=members", cookie)).json();
+  assert.equal(directory.members.filter((m) => m.name === body["full-name"]).length, 1);
   assert.ok(
     !(await (await get("/api/members")).json()).members.some(
       (m) => m.name === body["full-name"],
     ),
   );
+});
+
+test("duplicate hints are private, and approvals require review or an explicit link", async () => {
+  const cookie = await signIn();
+  const body = {
+    "full-name": "Alex   ROWAN",
+    email: "RIVER@example.test",
+    website: "http://www.example.test/",
+    "contribution-area": "Communications, Knowledge sharing, private",
+  };
+  const submitted = await post("/api/apply", body);
+  assert.deepEqual(await submitted.json(), { ok: true });
+  const list = await (await get("/api/admin?resource=applications", cookie)).json();
+  assert.doesNotMatch(JSON.stringify(list), /matches|@example.test/);
+  const { id } = list.applications.find((a) => a.display_name === body["full-name"]);
+  const url = "/api/admin?resource=application&id=" + id;
+  const detail = await (await get(url, cookie)).json();
+  const match = detail.matches.find((row) => row.kind === "profile");
+  assert.equal(match.name, "River Morgan");
+  assert.deepEqual(match.reasons, ["website", "email"]);
+  assert.ok(detail.matches.some((row) => row.kind === "application" && row.name === "Alex Rowan"));
+  assert.doesNotMatch(JSON.stringify(detail.matches), /@|synthetic_river|constraints/);
+  assert.deepEqual(detail.draft.contribution_areas, ["Knowledge sharing", "Communications"]);
+  const approve = {
+    action: "review-application",
+    request_id: randomUUID(),
+    id,
+    revision: 1,
+    state: "approved",
+    reason: "Council consent",
+    applicant_message: "",
+  };
+  const blocked = await post("/api/admin", approve, cookie);
+  assert.equal(blocked.status, 409);
+  assert.equal((await blocked.json()).error, "profile_review_required");
+  assert.equal((await post("/api/admin", { ...approve, reviewed_profile_ids: ["invalid"] }, cookie)).status, 400);
+  assert.equal((await post("/api/admin", { ...approve, reviewed_profile_ids: [randomUUID()] }, cookie)).status, 409);
+  const checked = { ...approve, reviewed_profile_ids: [match.id] };
+  assert.equal((await post("/api/admin", checked, cookie)).status, 200);
+  assert.equal((await post("/api/admin", checked, cookie)).status, 200);
+  const after = await (await get(url, cookie)).json();
+  assert.notEqual(after.profile.id, match.id);
+  assert.equal(after.application.revision, 2);
+  assert.equal(after.profile.publication_state, "draft");
+  assert.deepEqual(after.matches, []);
 });

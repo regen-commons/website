@@ -17,6 +17,40 @@ export const reviewTransitions = {
 };
 export const membershipStates = ["unconfirmed", "active", "paused", "ended"];
 
+// Keep manual drafts and the fixture in step with the approval transaction.
+// Only these named fields may move from an application to a profile.
+export function profileDraft(application) {
+  const answers = application.original_answers;
+  const read = (key, max) => {
+    const value = typeof answers[key] === "string" ? answers[key].trim() : "";
+    return value.length <= max ? value : "";
+  };
+  let website = read("website", 2048);
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/[^\s]*)?$/i.test(website))
+    website = "https://" + website;
+  const raw = answers["contribution-area"];
+  const selected = typeof raw === "string"
+    ? raw.split(",").map((item) => item.trim().toLowerCase().replaceAll(" ", "-"))
+    : raw;
+  const areas = [
+    "Governance design",
+    "Community facilitation",
+    "Knowledge sharing",
+    "Project development",
+    "Cultural stewardship",
+    "Communications",
+  ];
+  return {
+    name: application.display_name,
+    member_type: application.applicant_type,
+    location: read("location", 300),
+    website: website.length <= 2048 && /^https?:\/\/(?![^/]*@)\S+$/i.test(website) ? website : null,
+    contribution_areas: areas.filter(
+      (area) => Array.isArray(selected) && selected.includes(area.toLowerCase().replaceAll(" ", "-")),
+    ),
+  };
+}
+
 export function membershipCommand(body) {
   const fail = () => {
     throw new AdminError(400, "invalid_membership_command");
@@ -148,6 +182,16 @@ export function membershipCommand(body) {
         );
       }
     }
+  }
+  if (body.reviewed_profile_ids !== undefined) {
+    const ids = body.reviewed_profile_ids;
+    if (
+      !((command.action === "review-application" && command.state === "approved") ||
+        (command.action === "save-profile" && command.application_id)) ||
+      !Array.isArray(ids)
+    ) fail();
+    fields.push("reviewed_profile_ids");
+    command.reviewed_profile_ids = ids.map(id).sort();
   }
   if (
     Object.keys(body).some(

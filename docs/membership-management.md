@@ -1,10 +1,19 @@
 # Membership review and profile management
 
-This feature adds steward actions for private application review, curated member
-profiles, membership standing, and profile visibility. It is separate from public
-site polish. The reviewed migration is applied to Regen Commons / Website under
-hosted version 20261031024410. Runtime release and temporary-record verification
-are tracked in PR #9. No live member decisions or notification backfill are implied.
+New approvals create a linked draft when the application has no profile. This
+requires the [approval migration](../supabase/migrations/20261216200218_approval_profile_draft.sql)
+before the updated council workflow goes live. The migration does not backfill
+prior approvals or send historical notifications.
+
+The public application currently accepts individuals only. Existing organization
+applications, profiles and affiliations remain available to stewards. Email is
+required. The optional `preferred-contact` answer and earlier Telegram handles
+stay with the private application.
+
+The [membership documents](../membership.html) are a static copy of the Regen
+Commons shared drive agreement and contribution protocol (version 1.0, May 5,
+2026), with a guide adapted from the draft onboarding form (0.2, May 2026).
+Update that page when the source documents change.
 
 ## Independent decisions
 
@@ -18,8 +27,10 @@ steward role, a live Auth session, a request identity, and the expected record r
 | Membership standing | unconfirmed, active, paused, ended                                     | Records the steward's explicit assessment of membership standing |
 | Profile visibility  | draft, published, hidden                                               | Controls public website visibility                               |
 
-Approval changes only application review. It does not create a member, activate
-membership, publish a profile, change submitted consent, or grant access.
+Approval records the decision, creates and links a missing draft, and queues
+one decision email in a single transaction. It keeps an existing profile intact.
+Approval leaves standing, publication, submitted consent and access unchanged.
+Reopening an application keeps its profile link.
 The separate [decision-email feature](membership-decision-emails.md) adds explicit
 applicant notifications while preserving these state boundaries.
 Standing and visibility are also independent: pausing membership does not hide an
@@ -44,10 +55,28 @@ links to profile management and supports creating a standalone draft. Applicatio
 details also support creating a draft linked to that application, linking an
 existing matching-type profile, and clearing a link. A profile link is not a merge.
 
-The creation form prefills the applicant name and type for explicit curation.
-Original answers are never automatically mapped into profile prose. Saving a new
-profile creates a draft with unconfirmed standing; linking it and recording its
-history happen atomically. A repeated creation request returns the same result.
+On an unlinked application, **Possible duplicates** shows same-type profiles
+with a matching name, website or email on a linked application. It also shows
+other unlinked requests with a matching name or email, excluding declines.
+Names ignore case and repeated spaces. Websites ignore the scheme, leading
+`www.` and trailing slashes. The council sees which fields matched without
+receiving another applicant’s contact details in the list.
+
+Compare the records before deciding. If a profile belongs to the applicant, use
+**Link an existing profile** and save the link first. Otherwise confirm that
+a separate profile is needed. Both approval and manual draft creation check
+the reviewed profile IDs again at save time. If the list changed, reload and
+review the new matches. A matching unlinked request alone is advisory. No
+match automatically merges records, blocks public intake or sends an email.
+
+For an older approval without a link, choose **Create missing draft** on the
+request list. This avoids reopening the application or sending another
+decision email.
+
+Both paths prefill name, type, location, HTTP or HTTPS website and recognized
+contribution areas. Contact details, free text and consent answers stay private.
+Stewards write the public summary and vision separately. A new draft starts with
+unconfirmed standing. A repeated request returns the same result.
 
 Editors cover name, location, summary, public vision, website/avatar URLs, focus
 areas, contribution areas, and individual-to-organization affiliations. URLs must
@@ -60,6 +89,19 @@ public fields immediately; the form states that consequence. Public member views
 field projections, attribution rules, and page styling remain unchanged. The public
 API's legacy Active label remains a publication compatibility value, not the new
 private membership standing.
+
+## Historical approvals
+
+The separate [backfill](../scripts/backfill-approved-profiles.sql) creates
+private drafts only for approved, unlinked applications with a recorded
+approval for the current revision. It skips prior unlinks, possible matches
+to existing profiles and overlapping approvals. Review skipped records in
+the council. Running it again leaves linked applications alone.
+
+The repair records creation and linking in a single system-labeled
+`profile_linked` review event. It has no signed-in steward, so it does not
+attribute a member event to the original reviewer. It leaves standing,
+published profiles, submitted answers and notification jobs untouched.
 
 ## Persistence and access
 

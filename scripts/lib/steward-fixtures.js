@@ -330,6 +330,7 @@ export function createStewardFixtures({
       if (!application) throw new AdminError(404, "application_not_found");
       return structuredClone({
         application,
+        matches: membership.profileMatches(application),
         profile:
           members.find((row) => row.id === application.member_id) || null,
         history: [

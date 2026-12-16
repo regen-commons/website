@@ -335,6 +335,24 @@ test("membership RPC uses the steward token and never the intake capability", as
   assert.doesNotMatch(calls[0].options.body, /secret|service_role/);
 });
 
+test("an unavailable duplicate check never presents an empty list of matches", async () => {
+  const db = createSupabaseProvider({
+    url: "https://synthetic.supabase.co",
+    key: "sb_publishable_synthetic",
+    request: async (input, options) => {
+      const path = new URL(input).pathname;
+      const headers = { "content-type": "application/json" };
+      if (path.endsWith("/rpc/application_profile_matches")) {
+        assert.equal(new Headers(options.headers).get("Authorization"), "Bearer scoped-token");
+        assert.deepEqual(JSON.parse(options.body), { p_application_id: provider.ids.application });
+        return new Response('{"code":"unavailable"}', { status: 503, headers });
+      }
+      return new Response(path.endsWith("/review_events") ? "[]" : '{"member_id":null}', { headers });
+    },
+  });
+  await assert.rejects(db.application("scoped-token", provider.ids.application), /provider_unavailable/);
+});
+
 test("application and profile histories retain events beyond a provider page", async () => {
   for (const kind of ["application", "member"]) {
     const historyOffsets = [];

@@ -183,7 +183,7 @@ export function createSupabaseProvider({
           .maybeSingle(),
       ).data;
       if (!application) throw new AdminError(404, "application_not_found");
-      const [profile, history] = await Promise.all([
+      const [profile, matches, history] = await Promise.all([
         application.member_id
           ? db
               .from("members")
@@ -191,6 +191,9 @@ export function createSupabaseProvider({
               .eq("id", application.member_id)
               .maybeSingle()
           : { data: null },
+        application.member_id
+          ? { data: [] }
+          : db.rpc("application_profile_matches", { p_application_id: id }),
         auditRows(
           db,
           "review_events",
@@ -202,6 +205,7 @@ export function createSupabaseProvider({
       return {
         application,
         profile: result(profile).data,
+        matches: result(matches).data,
         history,
       };
     },
