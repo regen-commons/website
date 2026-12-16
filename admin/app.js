@@ -16,6 +16,8 @@
       "Steward sign-in is not configured yet. Contact the project administrator.",
     revision_conflict:
       "Someone changed this record. Reload to see the latest revision before trying again.",
+    profile_review_required:
+      "The possible profile matches have changed. Reload to review them before creating a draft.",
     request_conflict:
       "This request was already saved with different content. Reload the record before making another change.",
     invalid_membership_command:
@@ -185,7 +187,7 @@
             }
           : {}),
         signal: AbortSignal.timeout(
-          body?.action === "retry-email" ? 45000 : 15000,
+          ["retry-email", "review-application"].includes(body?.action) ? 45000 : 15000,
         ),
       },
     );
@@ -202,6 +204,7 @@
   }
   function clearPrivateData() {
     generation++;
+    $("member-list").querySelector("dialog[open]")?.close();
     for (const id of [
       "application-list",
       "member-list",
@@ -333,6 +336,7 @@
         "profile-summary",
       ),
     );
+    if (profile.vision) card.append(node("h3", "Vision"), node("p", profile.vision));
     const tags = node("div");
     for (const tag of [...profile.focus_areas, ...profile.contribution_areas])
       tags.append(node("span", tag, "tag"));
@@ -341,7 +345,8 @@
       try {
         const url = new URL(profile.website);
         if (["https:", "http:"].includes(url.protocol)) {
-          const website = link("Visit website ↗", url.href);
+          const website = link("Visit website (new tab)", url.href);
+          website.target = "_blank";
           website.rel = "noreferrer noopener";
           const paragraph = node("p");
           paragraph.append(website);
@@ -380,11 +385,16 @@
         node("span", date(application.submitted_at)),
         node(
           "p",
-          application.nominator
-            ? `Nominated by ${application.nominator}`
-            : "No nominator recorded",
+          application.nominator ? `Nominated by ${application.nominator}` : "",
         ),
       );
+      if (application.review_state === "approved") {
+        identity.append(
+          application.member_id
+            ? link("Manage profile", "#members/" + application.member_id)
+            : link("Create missing draft", "#members/new/" + application.id),
+        );
+      }
       row.append(
         identity,
         node("span", label(application.review_state), "badge"),
@@ -405,6 +415,9 @@
     $("next").disabled = offset + data.applications.length >= data.total;
   }
   const answerLabels = {
+    "preferred-contact": "Other contact method",
+    telegram: "Telegram",
+    "contribution-area-other": "Other contribution area",
     "regen-relationship": "Relationship to regenerative work",
     "values-resonance": "Alignment with core values",
     "meaningful-participation": "Meaningful participation",
@@ -670,14 +683,13 @@
     update();
     return card;
   }
-  function renderDetail({ application, profile, history }, memberData) {
+  function renderDetail({ application, profile, history, matches }, memberData) {
     $("view-title").textContent = application.display_name;
     $("view-description").textContent =
-      `${label(application.applicant_type)} · Submitted ${date(application.submitted_at)} · Revision ${application.revision}`;
-    $("detail").append(
-      link("← Back to membership requests", "#applications"),
-      membershipUI.applicationControls({ application, profile }, memberData),
-    );
+      `${label(application.review_state)} · ${label(application.applicant_type)} · ${date(application.submitted_at)} · Revision ${application.revision}`;
+    const shortcut = node("button", "Profile and decision", "text-button review-shortcut");
+    shortcut.type = "button";
+    $("detail").append(link("Back to membership requests", "#applications"), shortcut);
     const grid = node("div", null, "detail-grid application-grid"),
       privateColumn = node("div", null, "application-answers"),
       publicColumn = node("div", null, "application-profile");
@@ -687,20 +699,17 @@
       node("h2", "Original application"),
     );
     const list = node("dl");
-    for (const [key, value] of Object.entries({
-      Email: application.email,
-      "Review state": label(application.review_state),
-      ...application.original_answers,
-    })) {
-      list.append(
-        node("dt", answerLabels[key] || label(key.replaceAll("-", " "))),
-        node(
-          "dd",
-          typeof value === "object"
-            ? JSON.stringify(value, null, 2)
-            : String(value ?? "Not provided"),
-        ),
-      );
+    list.append(node("dt", "Email"), node("dd", application.email || "Not provided"));
+    for (const [key, value] of Object.entries(application.original_answers)) {
+      if (key === "email" && value === application.email) continue;
+      if (key === "full-name" && value === application.display_name) continue;
+      if (key === "applicant-type" && value === application.applicant_type) continue;
+      if (value === null || value === "" || (Array.isArray(value) && !value.length)) continue;
+      const title = Object.hasOwn(answerLabels, key) ? answerLabels[key] : label(key.replaceAll("-", " "));
+      const answer = Array.isArray(value)
+        ? value.map((v) => key === "contribution-area" ? label(String(v).replaceAll("-", " ")) : v).join(", ")
+        : typeof value === "object" ? JSON.stringify(value, null, 2) : String(value);
+      list.append(node("dt", title), node("dd", answer));
     }
     answers.append(
       list,
@@ -710,8 +719,8 @@
         "help",
       ),
     );
-    const events = node("section", null, "detail-card");
-    events.append(node("h2", "Record history"));
+    const events = node("details", null, "detail-card");
+    events.append(node("summary", "Record history (" + history.length + ")"));
     if (!history.length)
       events.append(node("p", "No review events have been recorded.", "muted"));
     for (const event of history)
@@ -729,7 +738,7 @@
               node("p", event.applicant_message, "applicant-message"),
             ]
           : []),
-        ...(event.event_type === "profile_linked" && event.changes
+        ...(["approved", "profile_linked"].includes(event.event_type) && event.changes
           ? [
               node(
                 "p",
@@ -745,39 +754,53 @@
           : []),
       );
     privateColumn.append(answers, events);
-    publicColumn.append(
-      node("p", "Public-profile preview", "eyebrow"),
-      node(
-        "p",
-        "Only separately curated profile fields appear here. Previewing a profile does not publish it or accept the application.",
-        "help",
-      ),
-    );
-    if (profile) publicColumn.append(profileCard(profile));
-    else
-      publicColumn.append(
-        node(
-          "p",
-          "No curated profile has been linked yet. Private answers are not copied into a public profile automatically.",
-          "empty",
-        ),
-      );
-    grid.append(emailDeliveryCard(application), privateColumn, publicColumn);
+    const controls = membershipUI.applicationControls({ application, profile, matches }, memberData);
+    controls.tabIndex = -1;
+    shortcut.addEventListener("click", () => {
+      controls.focus({ preventScroll: true });
+      controls.scrollIntoView({ block: "start" });
+    });
+    publicColumn.append(controls);
+    if (profile) {
+      const preview = node("details", null, "detail-card");
+      preview.append(node("summary", "Profile preview"), profileCard(profile));
+      publicColumn.append(preview);
+    }
+    publicColumn.append(emailDeliveryCard(application));
+    grid.append(privateColumn, publicColumn);
     $("detail").append(grid);
   }
   function renderMembers(data) {
-    $("member-list").append(link("Create a draft profile →", "#members/new"));
-    if (!data.members.length)
-      $("member-list").append(node("p", "No curated members yet.", "empty"));
-    for (const member of data.members) {
+    const root = $("member-list");
+    const tools = node("div", null, "filters");
+    const search = control(tools, "member-search", "Search members", "");
+    search.autocomplete = "off";
+    search.type = "search";
+    search.placeholder = "Name or location";
+    search.closest(".editor-field").classList.add("search-field");
+    const caption = node("div", null, "directory-caption");
+    const count = node("span", null, "muted");
+    count.setAttribute("role", "status");
+    const list = node("div");
+    const dialog = node("dialog", null, "member-dialog");
+    dialog.setAttribute("aria-labelledby", "member-dialog-name");
+    dialog.addEventListener("close", () => {
+      if (!dialog.open) dialog.replaceChildren();
+    });
+    caption.append(count, link("Create a draft profile", "#members/new"));
+    root.append(tools, caption, list, dialog);
+
+    function showMember(member) {
+      const actions = node("div", null, "dialog-actions");
+      const close = node("button", "Close", "secondary");
+      close.type = "button";
+      close.autofocus = true;
+      close.addEventListener("click", () => dialog.close());
+      actions.append(link("Manage profile", "#members/" + member.id), close);
       const card = profileCard(member);
-      card.append(
-        node(
-          "p",
-          "Membership standing: " + label(member.membership_status),
-          "state-summary",
-        ),
-        link("Manage profile →", "#members/" + member.id),
+      card.querySelector("h2").id = "member-dialog-name";
+      card.querySelector(".badge").before(
+        node("span", label(member.membership_status), "badge"),
       );
       const affiliations = data.affiliations
         .filter((item) => item.member_id === member.id)
@@ -806,8 +829,43 @@
             `${contribution.title} · ${label(contribution.publication_state)}`,
           ),
         );
-      $("member-list").append(card);
+      dialog.replaceChildren(actions, card);
+      dialog.showModal();
     }
+
+    const members = data.members.slice().sort((a, b) => a.name.localeCompare(b.name));
+    function filterMembers() {
+      const query = search.value.trim().toLowerCase();
+      const matches = members.filter((member) =>
+        [member.name, member.location].some((value) => (value || "").toLowerCase().includes(query)),
+      );
+      list.replaceChildren();
+      count.textContent = query
+        ? `${matches.length} of ${members.length} profiles`
+        : `${members.length} member ${members.length === 1 ? "profile" : "profiles"}`;
+      if (!matches.length)
+        list.append(node("p", members.length ? "No matching members. Try a different name or place." : "No member profiles yet.", "empty"));
+      for (const member of matches) {
+        const row = node("button", null, "member-row");
+        row.type = "button";
+        row.setAttribute("aria-haspopup", "dialog");
+        const identity = node("span", null, "member-identity");
+        identity.append(
+          node("strong", member.name),
+          node("span", [label(member.member_type), member.location].filter(Boolean).join(" · "), "muted"),
+        );
+        const states = node("span", null, "member-states");
+        states.append(
+          node("span", label(member.membership_status), "badge"),
+          node("span", label(member.publication_state), "badge"),
+        );
+        row.append(identity, states, node("span", "View details", "member-open"));
+        row.addEventListener("click", () => showMember(member));
+        list.append(row);
+      }
+    }
+    search.addEventListener("input", filterMembers);
+    filterMembers();
   }
   const contentFilters = {
     seeds: { search: "", state: "", offset: 0 },
@@ -854,7 +912,7 @@
       status.textContent = error.status
         ? error.message
         : "We couldn’t confirm this save. Keep this form open and retry, or check the list before creating another entry.";
-      if (["revision_conflict", "request_conflict"].includes(error.code)) {
+      if (["revision_conflict", "request_conflict", "profile_review_required"].includes(error.code)) {
         const reload = node("button", "Reload latest revision", "secondary");
         reload.type = "button";
         reload.addEventListener("click", loadView);
@@ -1469,8 +1527,8 @@
       : managing
         ? "New items publish immediately. Hide or restore them as needed."
         : members
-          ? "Individuals and organizations in the commons."
-          : "Private membership requests from individuals and organizations.";
+          ? "Select a member to view their profile, standing and contributions."
+          : "Review applications and follow up with applicants.";
     for (const section of [
       "applications",
       "members",
@@ -1525,7 +1583,11 @@
         if (current !== generation || !signedIn) return;
         $("member-list").className = contentId
           ? "member-detail"
-          : "member-grid";
+          : "member-directory";
+        if (source?.application.member_id) {
+          location.replace("#members/" + source.application.member_id);
+          return;
+        }
         if (contentId) {
           $("view-title").textContent =
             detail?.member.name || "Create a draft profile";
@@ -1535,7 +1597,7 @@
             $("member-list"),
             detail,
             memberData,
-            source?.application,
+            source,
           );
         } else renderMembers(memberData);
         $("load-message").textContent = "";

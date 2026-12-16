@@ -27,7 +27,7 @@ select pg_temp.assert_true(public.application_notifications('d3000000-0000-4000-
 select pg_temp.assert_true(jsonb_array_length(public.application_notifications('d3000000-0000-4000-8000-000000000001'))=1,'duplicate decision queued');
 reset role;
 select pg_temp.assert_true((select count(*)=1 from private.notification_jobs),'approval replay duplicated email');
-select pg_temp.assert_true((select review_state='approved' and member_id is null and original_answers->>'constraints'='PRIVATE-ONLY' from public.applications where id='d3000000-0000-4000-8000-000000000001'),'email changed membership or evidence');
+select pg_temp.assert_true((select review_state='approved' and exists (select 1 from public.members m where m.id=applications.member_id and m.membership_status='unconfirmed' and m.publication_state='draft') and original_answers->>'constraints'='PRIVATE-ONLY' from public.applications where id='d3000000-0000-4000-8000-000000000001'),'email changed membership or evidence');
 select pg_temp.assert_true((select to_jsonb(j)::text!~'PRIVATE-ONLY' from private.notification_jobs j),'private reason copied into email snapshot');
 set local role anon;
 select pg_temp.assert_true(public.notification_work('synthetic-secret','d3000000-0000-4000-8000-000000000001',null,null,null)='[]'::jsonb,'anonymous intake worker claimed decision mail');

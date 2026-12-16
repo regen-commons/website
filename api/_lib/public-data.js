@@ -226,9 +226,12 @@ export function createWebsiteHandler(resource, { provider }) {
           throw new AdminError(400, "invalid_email");
         if (
           body["applicant-type"] !== undefined &&
-          !["individual", "organization"].includes(body["applicant-type"])
+          body["applicant-type"] !== "individual"
         )
           throw new AdminError(400, "invalid_member_type");
+        const contact = body["preferred-contact"];
+        if (contact !== undefined && (typeof contact !== "string" || contact.length > 300))
+          throw new AdminError(400, "invalid_request");
         const { website_confirm, ...answers } = body;
         if (
           Object.values(answers).some(

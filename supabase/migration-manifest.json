@@ -186,6 +186,11 @@
       "file": "20261214170000_council_mail.sql",
       "owner": "website",
       "sha256": "74efc42ed1156ae51ec9afbf9aee2cc4130d03a158b8a5b365179122e743e557"
+    },
+    {
+      "file": "20261216204447_approval_profile_draft.sql",
+      "owner": "website",
+      "sha256": "495813810cd5c51332d239f1d0dd41576327112b70e0e7ad40287b822647a298"
     }
   ]
 }

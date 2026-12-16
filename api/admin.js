@@ -5,6 +5,7 @@ import {
 } from "./_lib/content-contract.js";
 import {
   membershipActions,
+  profileDraft,
   membershipCommand,
 } from "./_lib/membership-contract.js";
 
@@ -226,7 +227,10 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
       if (resource === "application") {
         const id = params.get("id");
         if (!uuid.test(id || "")) throw new AdminError(400, "invalid_id");
-        return res.status(200).json(await db.application(token, id));
+        const detail = await db.application(token, id);
+        if (!detail.application.member_id)
+          detail.draft = profileDraft(detail.application);
+        return res.status(200).json(detail);
       }
       if (resource === "email-deliveries") {
         const id = params.get("id");

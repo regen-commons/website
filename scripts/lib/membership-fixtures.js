@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AdminError } from "../../api/_lib/steward-data.js";
-import { reviewTransitions } from "../../api/_lib/membership-contract.js";
+import { profileDraft, reviewTransitions } from "../../api/_lib/membership-contract.js";
 
 // Synthetic-only state for the same commands enforced by PostgreSQL in production.
 export function membershipFixtures({
@@ -22,12 +22,45 @@ export function membershipFixtures({
       avatar: null,
       updated_at: new Date(now()).toISOString(),
     });
+  function profileMatches(application) {
+    if (application.member_id) return [];
+    const nameKey = (value) => value.trim().toLowerCase().replace(/\s+/g, " ");
+    const siteKey = (value) => (typeof value === "string" ? value : "")
+      .trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").replace(/\/+$/, "");
+    const email = application.email?.trim().toLowerCase();
+    const site = siteKey(application.original_answers.website);
+    const sameEmail = (a) => email && a.email?.trim().toLowerCase() === email;
+    const matches = [];
+    function add(kind, id, name, website, emailMatch) {
+      const reasons = [];
+      if (nameKey(application.display_name) === nameKey(name)) reasons.push("name");
+      if (site && siteKey(website) === site) reasons.push("website");
+      if (emailMatch) reasons.push("email");
+      if (reasons.length) matches.push({ kind, id, name, reasons });
+    }
+    for (const m of members)
+      if (m.member_type === application.applicant_type)
+        add("profile", m.id, m.name, m.website,
+          applications.some((a) => a.member_id === m.id && sameEmail(a)));
+    for (const a of applications)
+      if (a.id !== application.id && a.applicant_type === application.applicant_type &&
+        !a.member_id && a.review_state !== "declined")
+        add("application", a.id, a.display_name, null, sameEmail(a));
+    return matches;
+  }
+  function checkMatches(application, command) {
+    const ids = profileMatches(application)
+      .filter((m) => m.kind === "profile").map((m) => m.id).sort();
+    if (JSON.stringify(ids) !== JSON.stringify(command.reviewed_profile_ids || []))
+      throw new AdminError(409, "profile_review_required");
+  }
   const requireRevision = (item, revision, code) => {
     if (!item) throw new AdminError(404, code);
     if (item.revision !== revision)
       throw new AdminError(409, "revision_conflict");
   };
   return {
+    profileMatches,
     membershipReviewHistory(id) {
       return structuredClone(
         reviewEvents.filter((e) => e.application_id === id),
@@ -87,6 +120,7 @@ export function membershipFixtures({
         if (action === "review-application") {
           if (!reviewTransitions[item.review_state]?.includes(command.state))
             throw new AdminError(409, "invalid_review_transition");
+          if (command.state === "approved" && !item.member_id) checkMatches(item, command);
           const before = item.review_state,
             revision = item.revision++;
           item.review_state = command.state;
@@ -102,6 +136,34 @@ export function membershipFixtures({
             note: reason,
             applicant_message: command.applicant_message ?? null,
           };
+          if (command.state === "approved" && !item.member_id) {
+            const draft = {
+              ...profileDraft(item),
+              id: randomUUID(),
+              summary: "",
+              vision: "",
+              avatar: null,
+              focus_areas: [],
+              membership_status: "unconfirmed",
+              publication_state: "draft",
+              revision: 1,
+              updated_at: event.created_at,
+            };
+            members.push(draft);
+            item.member_id = draft.id;
+            event.changes = { before: null, after: draft.id };
+            memberEvents.push({
+              ...stamp(),
+              member_id: draft.id,
+              event_type: "profile_created",
+              revision: 1,
+              reason,
+              changes: {
+                before: null,
+                after: { profile: structuredClone(draft), organization_ids: [] },
+              },
+            });
+          }
           reviewEvents.push(event);
           for (const job of notifications)
             if (
@@ -169,6 +231,7 @@ export function membershipFixtures({
             throw new AdminError(409, "revision_conflict");
           if (application.applicant_type !== fields.member_type)
             throw new AdminError(400, "profile_type_mismatch");
+          checkMatches(application, command);
         }
         item = members.find((m) => m.id === command.id);
         if (command.id) {

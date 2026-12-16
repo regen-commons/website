@@ -127,6 +127,19 @@ test("seed validation and honeypot run in the actual handler; accepted seeds are
   assert.ok(!seeds.some((seed) => seed.text === "Bot seed"));
 });
 
+test("membership references open the matching sections on the public site", async () => {
+  const join = await (await request("/join")).text();
+  const docs = await (await request("/membership")).text();
+  assert.doesNotMatch(join, /notion\.so|portal\.opencivics|value="organization"|name="telegram"/);
+  const references = [...join.matchAll(/<a href="\/membership#([\w-]+)"[^>]*>/g)];
+  assert.deepEqual(references.map(([, id]) => id).sort(), ["agreement", "capital", "onboarding", "protocol"]);
+  for (const [anchor, id] of references) {
+    assert.match(anchor, /target="_blank"/);
+    assert.match(anchor, /rel="noopener"/);
+    assert.ok(docs.includes(`id="${id}"`));
+  }
+});
+
 test("application validation, pending publication gate, and rate limiting use actual handlers", async () => {
   assert.equal((await post("/api/apply", {})).status, 400);
   assert.equal((await post("/api/apply", { "full-name": "Demo", email: "invalid" })).status, 400);

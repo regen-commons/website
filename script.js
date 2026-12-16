@@ -475,26 +475,16 @@
     var confirm    = document.getElementById("join-confirmation");
     var currentStep = 1;
 
-    // Individual / Organization radio — reveal org-only fields
-    var applicantRadios = document.querySelectorAll('input[name="applicant-type"]');
-    var orgFields       = document.querySelectorAll(".join-org-fields");
-    function syncOrgFields() {
-      var selected = document.querySelector('input[name="applicant-type"]:checked');
-      var isOrg = selected && selected.value === "organization";
-      orgFields.forEach(function (f) {
-        f.style.display = isOrg ? "block" : "none";
-      });
-    }
-    applicantRadios.forEach(function (r) { r.addEventListener("change", syncOrgFields); });
-    syncOrgFields();
-
     // "Other" contribution-area checkbox reveals a free-text input
     var otherCheckbox = document.getElementById("contrib-other");
     var otherField    = document.querySelector(".join-other-field");
     if (otherCheckbox && otherField) {
-      otherCheckbox.addEventListener("change", function () {
+      function syncOtherField() {
         otherField.style.display = otherCheckbox.checked ? "block" : "none";
-      });
+        otherField.querySelector("input").disabled = !otherCheckbox.checked;
+      }
+      otherCheckbox.addEventListener("change", syncOtherField);
+      syncOtherField();
     }
 
     function goToStep(n) {
@@ -560,9 +550,9 @@
         var error = document.createElement("p");
         error.className = "join-field-error";
         error.id = "join-error-" + field.name;
-        error.textContent = field.validity.typeMismatch && field.type === "email"
+        error.textContent = (field.validity.typeMismatch || field.validity.patternMismatch) && field.type === "email"
           ? "Enter a valid email address, such as name@example.com."
-          : field.validity.typeMismatch && field.type === "url"
+          : (field.validity.typeMismatch || field.validity.patternMismatch) && field.type === "url"
           ? "Enter a full web address, such as https://example.com, or leave this optional field blank."
           : field.type === "radio" ? "Choose an option to continue." : "Complete this field to continue.";
         wrapper.appendChild(error);
@@ -637,17 +627,17 @@
           goToStep(currentStep + 1);
           return;
         }
-        if (!validateStep(6)) return;
+        if (submitBtn.disabled || !validateStep(6)) return;
         clearSubmitError();
-
-        var originalLabel = submitBtn ? submitBtn.querySelector(".btn-label").textContent : "";
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.querySelector(".btn-label").textContent = "Sending…";
+        const serialized = JSON.stringify(serializeForm());
+        if (serialized !== lastSubmission) {
+          submissionId = crypto.randomUUID();
+          lastSubmission = serialized;
         }
-
-        var serialized = JSON.stringify(serializeForm());
-        if (serialized !== lastSubmission) { submissionId = crypto.randomUUID(); lastSubmission = serialized; }
+        const sending = form.querySelectorAll('.join-step.active :is(input, textarea, button)');
+        sending.forEach(function (field) { field.disabled = true; });
+        const originalLabel = submitBtn.querySelector(".btn-label").textContent;
+        submitBtn.querySelector(".btn-label").textContent = "Sending…";
         var res;
         try {
           try {
@@ -655,17 +645,17 @@
               method: "POST",
               headers: { "Content-Type": "application/json", "Idempotency-Key": submissionId },
               body: serialized,
+              signal: AbortSignal.timeout(45000),
             });
           } catch (networkErr) {
-            // fetch() rejects only on network failure (offline, DNS, blocked,
-            // connection reset) — distinct from a server-side error response.
+            // A timeout may follow a successful save. Retrying unchanged answers reuses the request ID.
             console.error("join: network error reaching /api/apply", networkErr);
             throw new Error("network_error");
           }
           if (!res.ok) {
             var data = await res.json().catch(function () { return {}; });
             console.error("join: /api/apply failed", res.status, data && data.error);
-            throw new Error(data.error || "request_failed");
+            throw new Error(res.status === 413 ? "body_too_large" : data.error || "request_failed");
           }
           form.style.display = "none";
           document.querySelector(".join-progress").style.display = "none";
@@ -673,19 +663,19 @@
           confirm.focus({ preventScroll: true });
           confirm.scrollIntoView({ block: "start", behavior: "instant" });
         } catch (err) {
+          sending.forEach(function (field) { field.disabled = false; });
           var code = err && err.message;
           showError(
             code === "rate_limited"
               ? "Too many submissions from this connection. Please try again later."
+              : code === "body_too_large"
+              ? "Your answers are too long to send together. Go back and shorten the longest answers, then try again."
               : code === "network_error"
-              ? "We couldn't reach the server. Check your connection and try again, or email regencommons@proton.me."
-              : "Something went wrong sending your application. Please try again, or email regencommons@proton.me."
+              ? "We couldn’t confirm your submission. Check your connection and retry with the same answers."
+              : "We couldn’t confirm your submission. Your answers are still here. Please try again."
           );
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.querySelector(".btn-label").textContent = originalLabel || "Submit application";
-            submitBtn.focus();
-          }
+          submitBtn.querySelector(".btn-label").textContent = originalLabel;
+          submitBtn.focus();
         }
       });
     }

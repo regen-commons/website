@@ -19,6 +19,7 @@ set local request.jwt.claims='{"sub":"e1000000-0000-4000-8000-000000000001","ses
 set local role authenticated;
 select set_config('test.decision',public.membership_command(gen_random_uuid(),
   '{"action":"review-application","id":"e3000000-0000-4000-8000-000000000001","revision":1,"state":"approved","reason":"Synthetic review","applicant_message":""}')::text,true);
+select set_config('test.linked_member',(select member_id::text from public.applications),true);
 select pg_temp.expect_error($q$select public.record_email_delivery('synthetic-secret',gen_random_uuid(),'delivered',now())$q$,'42501');
 select pg_temp.expect_error($q$select * from private.email_delivery_outcomes$q$,'42501');
 reset role;
@@ -58,5 +59,7 @@ update private.steward_roles set active=false;
 set local role authenticated;
 select pg_temp.expect_error($q$select public.application_notifications('e3000000-0000-4000-8000-000000000001')$q$,'PT403');
 reset role;
-select pg_temp.assert_true((select review_state='approved' and member_id is null from public.applications),'webhook changed membership or review state');
+select pg_temp.assert_true((select review_state='approved' and revision=2 and member_id::text=current_setting('test.linked_member')
+  and exists (select 1 from public.members where id=applications.member_id and revision=1
+    and publication_state='draft' and membership_status='unconfirmed') from public.applications),'webhook changed membership or review state');
 rollback;
