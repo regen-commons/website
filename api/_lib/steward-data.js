@@ -13,6 +13,8 @@ const summaryColumns =
 const memberColumns =
   "id,name,member_type,publication_state,membership_status,revision,updated_at,location,summary,vision,website,avatar,applied_at,focus_areas,contribution_areas";
 
+const directoryColumns = memberColumns + ",welcomed_at,profile_reviewed_at,first_contribution_at";
+
 function result({ data, error, count, status }) {
   if (error) {
     if (/^PT(400|403|404|409|429)$/.test(error.code || ""))
@@ -224,7 +226,7 @@ export function createSupabaseProvider({
       }
       const [members, affiliations, contributions, contributionMembers] =
         await Promise.all([
-          all("members", memberColumns, "id"),
+          all("members", directoryColumns, "id"),
           all(
             "affiliations",
             "member_id,organization_id",
@@ -249,7 +251,7 @@ export function createSupabaseProvider({
         await db
           .from("members")
           .select(
-            memberColumns +
+            directoryColumns +
               ",affiliations!affiliations_member_id_fkey(organization_id,organization:members!affiliations_organization_id_fkey(id,name))",
           )
           .eq("id", id)
@@ -271,8 +273,9 @@ export function createSupabaseProvider({
       };
     },
     async membershipCommand(token, requestId, command) {
+      const rpc = command.action === "set-onboarding" ? "set_member_onboarding" : "membership_command";
       const saved = result(
-        await client(token).rpc("membership_command", {
+        await client(token).rpc(rpc, {
           p_request_id: requestId,
           p_command: command,
         }),

@@ -318,6 +318,110 @@ window.createMembershipUI = function ({
     root.prepend(section);
     return root;
   }
+  const steps = [
+    ["welcomed", "Welcomed", "Needs welcome"],
+    ["profile_reviewed", "Profile reviewed", "Needs profile review"],
+    ["first_contribution", "First contribution made", "Awaiting first contribution"],
+  ];
+  function onboardingFilter(tools) {
+    return select(tools, "onboarding-filter", "Onboarding", [
+      ["", "All members"],
+      ["incomplete", "Incomplete"],
+      ...steps.map(([key, , title]) => [key, title]),
+      ["complete", "Complete"],
+    ]);
+  }
+  function matchesOnboarding(member, filter) {
+    if (!filter) return true;
+    const complete = steps.every(([key]) => member[key + "_at"]);
+    if (filter === "complete") return complete;
+    if (filter === "incomplete") return !complete;
+    return !member[filter + "_at"];
+  }
+  function onboardingProgress(member) {
+    const done = steps.filter(([key]) => member[key + "_at"]).length;
+    const summary = node("span", `Onboarding ${done}/${steps.length}`, "onboarding-progress");
+    const meter = node("progress");
+    meter.max = steps.length;
+    meter.value = done;
+    meter.setAttribute("aria-hidden", "true");
+    summary.append(meter);
+    return summary;
+  }
+  function onboarding(member, onSaved) {
+    const el = form(
+      "Onboarding",
+      "Only the council can see this checklist. Saving won’t send email or publish the profile.",
+    );
+    el.classList.add("onboarding");
+    const controls = steps.map(([key, title]) => {
+      const caption = node("label");
+      const box = node("input");
+      box.name = key;
+      box.type = "checkbox";
+      box.checked = !!member[key + "_at"];
+      const recorded = node("span", null, "help");
+      caption.append(box, node("span", title), recorded);
+      el.append(caption);
+      return { key, box, recorded };
+    });
+    const actions = node("div", null, "onboarding-actions");
+    const save = node("button", "Save checklist");
+    save.type = "submit";
+    const status = node("span", "", "help");
+    status.setAttribute("role", "status");
+    actions.append(save, status);
+    el.append(actions);
+
+    const submit = window.createMembershipSubmission();
+    function sync() {
+      let dirty = false;
+      for (const { key, box, recorded } of controls) {
+        const stamp = member[key + "_at"];
+        const changed = box.checked !== !!stamp;
+        if (changed) dirty = true;
+        recorded.textContent = changed ? "Unsaved" : stamp ? "Recorded " + date(stamp) : "";
+      }
+      save.disabled = !dirty;
+    }
+    sync();
+    el.addEventListener("change", () => {
+      status.replaceChildren();
+      sync();
+    });
+    el.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      el.setAttribute("aria-busy", "true");
+      const { uncertain } = await submit(
+        () => ({
+          action: "set-onboarding",
+          request_id: crypto.randomUUID(),
+          id: member.id,
+          revision: member.revision,
+          ...Object.fromEntries(controls.map(({ key, box }) => [key, box.checked])),
+        }),
+        (body) => performWrite(el, body, (result) => {
+          const change = result.event;
+          Object.assign(member, change.changes.after, {
+            revision: result.revision,
+            updated_at: change.created_at,
+          });
+          status.textContent = "Checklist saved.";
+          onSaved(change);
+        }),
+      );
+      el.removeAttribute("aria-busy");
+      if (!el.isConnected) return;
+      for (const { box } of controls) box.disabled = uncertain;
+      save.textContent = uncertain ? "Retry previous save" : "Save checklist";
+      if (uncertain) {
+        status.append(" We couldn’t confirm this update. Retry to check the same save.");
+      } else sync();
+    });
+    return el;
+  }
+
   function history(events) {
     const root = node("section", null, "detail-card");
     root.append(node("h2", "Profile and membership history"));
@@ -354,7 +458,15 @@ window.createMembershipUI = function ({
             "state-summary",
           ),
         );
-      else if (changes?.after?.profile) {
+      else if (event.event_type === "onboarding_changed") {
+        const list = node("ul");
+        for (const [key, title] of steps) {
+          const field = key + "_at";
+          if (changes.before[field] !== changes.after[field])
+            list.append(node("li", title + (changes.after[field] ? " · Checked" : " · Unchecked")));
+        }
+        root.append(list);
+      } else if (changes?.after?.profile) {
         const before = changes.before?.profile || {},
           after = changes.after.profile;
         const list = node("ul");
@@ -571,19 +683,28 @@ window.createMembershipUI = function ({
         ? link("Back to application", "#applications/" + application.id)
         : link("Back to members", "#members"),
     );
+    let events;
     if (member) {
+      events = history(detail.history);
+      const revision = node("dd", member.revision);
       const summary = node("dl", null, "member-facts detail-card");
       for (const [title, value] of [
         ["Member type", label(member.member_type)],
         ["Membership standing", label(member.membership_status)],
         ["Profile visibility", label(member.publication_state)],
-        ["Revision", member.revision],
+        ["Revision", revision],
       ]) {
         const fact = node("div");
-        fact.append(node("dt", title), node("dd", value));
+        fact.append(node("dt", title), value === revision ? revision : node("dd", value));
         summary.append(fact);
       }
-      root.append(summary);
+      root.append(summary, onboarding(member, (change) => {
+        revision.textContent = member.revision;
+        detail.history.push(change);
+        const updated = history(detail.history);
+        events.replaceWith(updated);
+        events = updated;
+      }));
       const controls = node("div", null, "membership-state-grid");
       controls.append(
         stateForm(member, "membership"),
@@ -601,7 +722,7 @@ window.createMembershipUI = function ({
         ),
       );
     root.append(editor(member, data, source, detail?.organizations || []));
-    if (member) root.append(history(detail.history));
+    if (events) root.append(events);
   }
-  return { applicationControls, renderMember };
+  return { applicationControls, renderMember, onboarding, onboardingFilter, matchesOnboarding, onboardingProgress };
 };

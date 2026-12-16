@@ -22,6 +22,7 @@
       "This request was already saved with different content. Reload the record before making another change.",
     invalid_membership_command:
       "Check the private reason, applicant message, selected state, and profile fields.",
+    onboarding_unchanged: "No checklist changes to save.",
     invalid_applicant_message:
       "Add a message when requesting changes. Applicant messages must be 4,000 characters or fewer.",
     decision_superseded:
@@ -318,7 +319,7 @@
   }
   $("sign-out").addEventListener("click", signOut);
   $("retry-sign-out").addEventListener("click", signOut);
-  function profileCard(profile) {
+  function profileCard(profile, checklist) {
     const card = node("article", null, "profile-card");
     card.append(
       node("span", label(profile.publication_state), "badge"),
@@ -329,6 +330,7 @@
         "muted",
       ),
     );
+    if (checklist) card.append(checklist);
     card.append(
       node(
         "p",
@@ -778,14 +780,25 @@
     search.type = "search";
     search.placeholder = "Name or location";
     search.closest(".editor-field").classList.add("search-field");
+    const onboarding = membershipUI.onboardingFilter(tools);
     const caption = node("div", null, "directory-caption");
     const count = node("span", null, "muted");
     count.setAttribute("role", "status");
     const list = node("div");
     const dialog = node("dialog", null, "member-dialog");
     dialog.setAttribute("aria-labelledby", "member-dialog-name");
+    let changedMember = null;
+    const saving = () => dialog.querySelector('.onboarding[aria-busy="true"]');
+    dialog.addEventListener("cancel", (event) => {
+      if (saving()) event.preventDefault();
+    });
     dialog.addEventListener("close", () => {
-      if (!dialog.open) dialog.replaceChildren();
+      if (dialog.open || !dialog.isConnected) return;
+      dialog.replaceChildren();
+      if (changedMember) {
+        filterMembers(changedMember);
+        changedMember = null;
+      }
     });
     caption.append(count, link("Create a draft profile", "#members/new"));
     root.append(tools, caption, list, dialog);
@@ -795,9 +808,17 @@
       const close = node("button", "Close", "secondary");
       close.type = "button";
       close.autofocus = true;
-      close.addEventListener("click", () => dialog.close());
-      actions.append(link("Manage profile", "#members/" + member.id), close);
-      const card = profileCard(member);
+      close.addEventListener("click", () => {
+        if (!saving()) dialog.close();
+      });
+      const manage = link("Manage profile", "#members/" + member.id);
+      manage.addEventListener("click", (event) => {
+        if (saving()) event.preventDefault();
+      });
+      actions.append(manage, close);
+      const card = profileCard(member, membershipUI.onboarding(member, () => {
+        changedMember = member;
+      }));
       card.querySelector("h2").id = "member-dialog-name";
       card.querySelector(".badge").before(
         node("span", label(member.membership_status), "badge"),
@@ -834,19 +855,22 @@
     }
 
     const members = data.members.slice().sort((a, b) => a.name.localeCompare(b.name));
-    function filterMembers() {
+    function filterMembers(restoreFocus) {
       const query = search.value.trim().toLowerCase();
       const matches = members.filter((member) =>
+        membershipUI.matchesOnboarding(member, onboarding.value) &&
         [member.name, member.location].some((value) => (value || "").toLowerCase().includes(query)),
       );
       list.replaceChildren();
-      count.textContent = query
+      count.textContent = query || onboarding.value
         ? `${matches.length} of ${members.length} profiles`
         : `${members.length} member ${members.length === 1 ? "profile" : "profiles"}`;
       if (!matches.length)
-        list.append(node("p", members.length ? "No matching members. Try a different name or place." : "No member profiles yet.", "empty"));
+        list.append(node("p", members.length ? "No matching members. Try another search or onboarding filter." : "No member profiles yet.", "empty"));
+      let focusTarget = onboarding;
       for (const member of matches) {
         const row = node("button", null, "member-row");
+        if (member === restoreFocus) focusTarget = row;
         row.type = "button";
         row.setAttribute("aria-haspopup", "dialog");
         const identity = node("span", null, "member-identity");
@@ -859,12 +883,14 @@
           node("span", label(member.membership_status), "badge"),
           node("span", label(member.publication_state), "badge"),
         );
-        row.append(identity, states, node("span", "View details", "member-open"));
+        row.append(identity, membershipUI.onboardingProgress(member), states, node("span", "View details", "member-open"));
         row.addEventListener("click", () => showMember(member));
         list.append(row);
       }
+      if (restoreFocus) focusTarget.focus({ preventScroll: focusTarget !== onboarding });
     }
-    search.addEventListener("input", filterMembers);
+    search.addEventListener("input", () => filterMembers());
+    onboarding.addEventListener("change", () => filterMembers());
     filterMembers();
   }
   const contentFilters = {
@@ -1527,7 +1553,7 @@
       : managing
         ? "New items publish immediately. Hide or restore them as needed."
         : members
-          ? "Select a member to view their profile, standing and contributions."
+          ? "Select a member to update their onboarding checklist or review their profile."
           : "Review applications and follow up with applicants.";
     for (const section of [
       "applications",

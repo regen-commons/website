@@ -90,6 +90,26 @@ field projections, attribution rules, and page styling remain unchanged. The pub
 API's legacy Active label remains a publication compatibility value, not the new
 private membership standing.
 
+## Onboarding checklist
+
+In **Members**, filter by an outstanding step or choose **Complete** or
+**Incomplete**. Open a member and check **Welcomed**, **Profile reviewed**
+or **First contribution made** in any order. Choose **Save checklist**.
+To correct a mistake, clear the step and save again. The same checklist
+is available under **Manage profile**.
+
+Steps start unchecked on all profiles. An unchecked step means the council
+has yet to record it. An approval, a published profile or a library credit
+does not check a step automatically. Dates show when a steward recorded a
+step. The profile history identifies the steward and shows corrections.
+Saving sends no email and leaves approval, standing and publication unchanged.
+
+The [onboarding migration](../supabase/migrations/20261216232557_member_onboarding.sql) adds three
+steward-only timestamps. Apply it before deploying the updated API.
+The checklist shares the member revision and request history with profile
+edits. If another steward changes the record, reload before saving.
+After an uncertain save, retry the same request to recover the result.
+
 ## Historical approvals
 
 The separate [backfill](../scripts/backfill-approved-profiles.sql) creates
