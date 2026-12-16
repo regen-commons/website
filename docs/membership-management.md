@@ -1,7 +1,7 @@
 # Membership review and profile management
 
 New approvals create a linked draft when the application has no profile. This
-requires the [approval migration](../supabase/migrations/20261216200218_approval_profile_draft.sql)
+requires the [approval migration](../supabase/migrations/20261216204447_approval_profile_draft.sql)
 before the updated council workflow goes live. The migration does not backfill
 prior approvals or send historical notifications.
 
