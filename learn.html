@@ -728,7 +728,7 @@
   </script>
 
   <script>
-  // ── Seed dots: pulled from /api/seeds (Notion), random selection ──
+  // ── Seed dots: random selection from /api/seeds ──
   (function() {
     var container = document.getElementById('learn-seed-dots');
     var tooltip = document.getElementById('seed-tooltip');
@@ -893,7 +893,7 @@
         // Leave the confirmation and map link visible instead of submitting again.
         return;
       }
-      window.location.href = 'seeds.html#planted';
+      window.location.href = '/seeds#planted';
     });
   })();
   </script>

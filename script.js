@@ -30,7 +30,7 @@
     if (page === "map")         initMapPage();
   });
 
-  // ─── Seeds: replace inline SEEDED fallback with Notion-managed list ────────
+  // ─── Seeds: load the published visions ────────
   function loadSeedsFromApi() {
     fetch("/api/seeds")
       .then(function (r) { if (!r.ok) throw new Error("seeds_fetch_failed"); return r.json(); })
@@ -113,7 +113,7 @@
     });
 
     var btnReady = document.querySelector(".btn-ready");
-    if (btnReady) btnReady.addEventListener("click", function () { navigateTo("seeds.html"); });
+    if (btnReady) btnReady.addEventListener("click", function () { navigateTo("/seeds"); });
 
     showStep(0);
   }
@@ -213,7 +213,7 @@
     }
 
     if (enterBtn) {
-      enterBtn.addEventListener("click", function () { navigateTo("map.html"); });
+      enterBtn.addEventListener("click", function () { navigateTo("/map"); });
     }
 
     // Learn already saved the seed. Consume a one-use receipt, never POST again.
@@ -306,14 +306,6 @@
       });
     }
 
-    // ── Contributor name → profile modal ───────────────────────────────────
-    document.addEventListener("click", function (e) {
-      var link = e.target.closest(".contributor-link");
-      if (!link) return;
-      e.stopPropagation();
-      window.openProfileModal(link.dataset.name || link.textContent.trim());
-    });
-
     // ── Filter / view buttons ──────────────────────────────────────────────
     if (!grid) return;
 
@@ -405,63 +397,79 @@
     var modal       = document.getElementById("rc-modal");
     var modalContent = document.getElementById("rc-modal-content");
 
-    function openModal(htmlContent) {
-      if (!modal || !modalContent) return;
-      modalContent.innerHTML = htmlContent;
-      modal.classList.add("open");
-      modal.setAttribute("aria-hidden", "false");
+    function openModal() {
+      if (!modal.open) modal.showModal();
+      else modal.querySelector(".rc-modal-close").focus();
       document.body.classList.add("rc-modal-locked");
-    }
-    function closeModal() {
-      if (!modal) return;
-      modal.classList.remove("open");
-      modal.setAttribute("aria-hidden", "true");
-      document.body.classList.remove("rc-modal-locked");
-      if (modalContent) modalContent.innerHTML = "";
     }
     if (modal) {
       modal.addEventListener("click", function (e) {
-        if (e.target.closest("[data-modal-close]")) closeModal();
+        if (e.target.closest("[data-modal-close]")) modal.close();
       });
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && modal.classList.contains("open")) closeModal();
+      modal.addEventListener("close", function () {
+        if (modal.open) return;
+        document.body.classList.remove("rc-modal-locked");
+        modalContent.replaceChildren();
       });
     }
 
-    // Build the card detail modal from a card element's existing markup.
-    window.openCardModal = function (card) {
-      if (!card) return;
-      var nameEl     = card.querySelector(".card-name");
-      var teaserEl   = card.querySelector(".card-teaser");
-      var contribEl  = card.querySelector(".card-contributor");
-      var tagsEl     = card.querySelector(".card-tags");
-      var bodyEl     = card.querySelector(".card-body-inner");
+    function addText(tag, className, text) {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = text;
+      if (tag === "h2") element.id = "rc-modal-title";
+      modalContent.append(element);
+      return element;
+    }
 
-      var html = '';
-      html += '<span class="modal-eyebrow">Library entry</span>';
-      if (nameEl)    html += '<h2 class="modal-name">' + nameEl.innerHTML + '</h2>';
-      if (teaserEl)  html += '<p class="modal-meta">' + teaserEl.innerHTML + '</p>';
-      if (tagsEl)    html += tagsEl.outerHTML;
-      if (bodyEl)    html += '<div class="modal-body">' + bodyEl.innerHTML + '</div>';
-      if (contribEl) {
-        html += '<div class="modal-profile-section"><h4>Contributors</h4><p>' + contribEl.innerHTML.replace(/^Contributed by\s*/i, '') + '</p></div>';
+    window.openCardModal = function (card) {
+      if (!card || !modalContent) return;
+      modalContent.replaceChildren();
+      addText("span", "modal-eyebrow", "Library entry");
+      addText("h2", "modal-name", card.querySelector(".card-name").textContent);
+      const teaser = card.querySelector(".card-teaser");
+      if (teaser) addText("p", "modal-meta", teaser.textContent);
+      const tags = card.querySelector(".card-tags");
+      if (tags) modalContent.append(tags.cloneNode(true));
+      const body = card.querySelector(".card-body-inner");
+      if (body) {
+        const detail = body.cloneNode(true);
+        detail.className = "modal-body";
+        modalContent.append(detail);
       }
-      openModal(html);
+      const contributors = card.querySelector(".card-contributor");
+      if (contributors) {
+        const section = document.createElement("div");
+        section.className = "modal-profile-section";
+        const paragraph = document.createElement("p");
+        paragraph.append(contributors.cloneNode(true));
+        section.append(paragraph);
+        modalContent.append(section);
+      }
+      openModal();
     };
 
-    // Profile modal for a contributor / ecosystem node. Member profiles are
-    // not collected yet, so it says that plainly instead of showing scaffolding.
-    window.openProfileModal = function (name, opts) {
-      opts = opts || {};
-      var role  = opts.role || "Member of the regenerative commons";
-      var kind  = opts.kind === "person" ? "Individual" : (opts.kind === "org" ? "Organization" : "Profile");
-
-      var html = '';
-      html += '<span class="modal-eyebrow">' + kind + '</span>';
-      html += '<h2 class="modal-name">' + name + '</h2>';
-      html += '<p class="modal-meta">' + role + '</p>';
-      html += '<div class="modal-profile-section"><p>This member hasn&rsquo;t added a profile yet.</p></div>';
-      openModal(html);
+    window.openProfileModal = function (name, member, status, id) {
+      if (!modalContent) return;
+      modalContent.replaceChildren();
+      addText("span", "modal-eyebrow", member ? (member.type === "org" ? "Organization" : "Individual") : "Contributor");
+      const title = addText("h2", "modal-name", member?.label || name);
+      if (!member) {
+        if (status === "loading") title.dataset.loadingMember = id;
+        addText("p", "modal-meta", status === "loading" ? "Loading profile…"
+          : status === "error" ? "Couldn’t load profiles. Close this window and choose Retry ecosystem."
+          : "No public profile is available.");
+      } else {
+        const details = [member.location, member.role].filter(Boolean).join(" · ");
+        if (details) addText("p", "modal-meta", details);
+        if (member.website) {
+          const link = addText("a", "join-link", "Visit " + member.website.hostname + " (new tab)");
+          link.href = member.website.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+        } else if (!details) addText("p", "modal-meta", "No further details are public.");
+      }
+      openModal();
     };
   }
 

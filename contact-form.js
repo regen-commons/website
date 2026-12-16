@@ -57,8 +57,8 @@ form.addEventListener("submit", async (event) => {
   } catch (error) {
     status.textContent =
       error.message === "rate_limited"
-        ? "Too many messages from this connection. Please try again later, or use the email link above."
-        : "We couldn’t confirm the save. Your message is still here; please try again.";
+        ? "Too many messages from this connection. Your message is still here. Please try again in an hour."
+        : "We couldn’t confirm the save. Your message is still here. Please try again.";
   } finally {
     busy = false;
     controls.forEach((control) => (control.disabled = false));
@@ -66,3 +66,5 @@ form.addEventListener("submit", async (event) => {
     form.removeAttribute("aria-busy");
   }
 });
+// Keep the button disabled until the private JSON submission handler is ready.
+submit.disabled = false;
