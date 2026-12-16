@@ -193,7 +193,7 @@
       "sha256": "495813810cd5c51332d239f1d0dd41576327112b70e0e7ad40287b822647a298"
     },
     {
-      "file": "20261216230628_member_onboarding.sql",
+      "file": "20261216232557_member_onboarding.sql",
       "owner": "website",
       "sha256": "e70beb7564fba5614743d64f611d176743f7c790d93889b08040089f4b5561ed"
     }

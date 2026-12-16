@@ -104,7 +104,7 @@ does not check a step automatically. Dates show when a steward recorded a
 step. The profile history identifies the steward and shows corrections.
 Saving sends no email and leaves approval, standing and publication unchanged.
 
-The [onboarding migration](../supabase/migrations/20261216230628_member_onboarding.sql) adds three
+The [onboarding migration](../supabase/migrations/20261216232557_member_onboarding.sql) adds three
 steward-only timestamps. Apply it before deploying the updated API.
 The checklist shares the member revision and request history with profile
 edits. If another steward changes the record, reload before saving.
