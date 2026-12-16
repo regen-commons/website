@@ -237,7 +237,7 @@
         <li class="council-card">
           <img src="/assets/council/eve.webp" alt="" width="148" height="148" decoding="async" />
           <h3>Eve Marenghi</h3>
-          <ul class="council-affiliation"><li><a href="https://resilientredhook.com/" target="_blank" rel="noopener" aria-label="Resilient Red Hook (opens in a new tab)">Resilient Red Hook</a></li><li><a href="https://appletreemeditation.com/" target="_blank" rel="noopener" aria-label="Apple Tree Meditation (opens in a new tab)">Apple Tree Meditation</a></li></ul>
+          <ul class="council-affiliation"><li><a href="https://www.resilient-red-hook.com/" target="_blank" rel="noopener" aria-label="Resilient Red Hook (opens in a new tab)">Resilient Red Hook</a></li><li><a href="https://appletreemeditation.com/" target="_blank" rel="noopener" aria-label="Apple Tree Meditation (opens in a new tab)">Apple Tree Meditation</a></li></ul>
           <a class="council-link" href="https://www.linkedin.com/in/eve-marenghi/" target="_blank" rel="noopener" aria-label="Eve Marenghi on LinkedIn (opens in a new tab)">LinkedIn</a>
         </li>
         <li class="council-card">
@@ -257,7 +257,7 @@
 
     <section class="about-section" aria-labelledby="governance-title">
       <h2 id="governance-title">How the commons is governed</h2>
-      <p>During this foundation period the Membership Agreement sets out how decisions are made. It draws on the full <a href="/constitution">constitution</a>, which describes where the commons is headed.</p>
+      <p>During this foundation period the <a href="/membership#agreement" target="_blank" rel="noopener" aria-label="Membership agreement (opens in a new tab)">membership agreement</a> sets out how decisions are made. It draws on the full <a href="/constitution">constitution</a>, which describes where the commons is headed.</p>
       <div class="governance-grid">
         <article>
           <h3>Members</h3>
@@ -277,9 +277,9 @@
     </section>
 
     <section class="about-section about-contact" aria-labelledby="contact-title">
-      <form id="contact-form" class="contact-form join-form-card" aria-labelledby="contact-title" aria-describedby="contact-privacy">
+      <form id="contact-form" method="post" action="/api/contact" class="contact-form join-form-card" aria-labelledby="contact-title" aria-describedby="contact-privacy">
         <h2 id="contact-title">Get in touch</h2>
-        <p class="contact-intro">Write to the steward council below, or post on the <a href="https://hub.regencoordination.xyz/t/about-the-regen-commons-category/365" target="_blank" rel="noopener" aria-label="Regen Commons forum (opens in a new tab)">Regen Commons forum</a>. For problems with the website, <a href="/feedback?from=/about">send feedback</a>.</p>
+        <p class="contact-intro">Write to the steward council below, or post on the <a href="https://hub.regencoordination.xyz/c/regen-commons/33" target="_blank" rel="noopener" aria-label="Regen Commons forum (opens in a new tab)">Regen Commons forum</a>. For problems with the website, <a href="/feedback?from=/about">send feedback</a>.</p>
         <div class="join-field">
           <label class="join-label" for="contact-name">Your name</label>
           <input class="join-input" id="contact-name" name="name" autocomplete="name" maxlength="200" required />
@@ -299,10 +299,10 @@
         <div class="contact-trap" aria-hidden="true"><label for="contact-website">Leave this blank</label><input id="contact-website" name="website_confirm" tabindex="-1" autocomplete="off" /></div>
         <p id="contact-privacy" class="join-hint">Only the steward council can read your message, and we&rsquo;ll reply by email.</p>
         <div class="form-actions">
-          <button type="submit" class="btn"><span class="btn-label">Send message</span> &rarr;</button>
+          <button type="submit" class="btn" disabled><span class="btn-label">Send message</span> &rarr;</button>
         </div>
         <p id="contact-status" role="status" aria-live="polite"></p>
-        <noscript><p>Please use the email link above to get in touch.</p></noscript>
+        <noscript><p>Enable JavaScript to send a private message. The forum linked above is public.</p></noscript>
       </form>
     </section>
   </main>

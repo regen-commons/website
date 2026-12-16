@@ -120,8 +120,8 @@
       "logo-canvas.js": 37,
       "map.html#inline-1": 1,
       "map.html#inline-2": 15,
-      "map.html#inline-4": 119,
-      "script.js": 111,
+      "map.html#inline-4": 118,
+      "script.js": 101,
       "seed-form.js": 12,
       "seeds.html#inline-1": 1
     },
@@ -131,7 +131,7 @@
     "regen(html-sink)": {
       "learn.html#inline-4": 1,
       "map.html#inline-2": 1,
-      "script.js": 4
+      "script.js": 2
     },
     "regen(log-literal-only)": {
       "api/_lib/notify.js": 3
