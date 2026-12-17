@@ -58,7 +58,7 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
           const db = provider();
           await db.authorize(token);
           const { op, id, revision, subject, body: content, send_at, excluded, audience_filter } = body;
-          if ((body.action === "council-mail-filtered" && !audience_filter) ||
+          if ((body.action === "council-mail-filtered" && (!audience_filter || audience_filter === "all")) ||
               (audience_filter !== undefined && !["all", "incomplete", "welcomed", "profile_reviewed", "first_contribution"].includes(audience_filter)))
             throw new AdminError(400, "invalid_mail_filter");
           if (

@@ -544,7 +544,7 @@ test("council email requires a session, valid time and current revision", async 
   assert.equal((await post(command, cookie, { Origin: "https://outside.example" })).status, 403);
   assert.equal((await post({ ...command, send_at: "yesterday" }, cookie)).status, 400);
   const targeted = { ...command, action: "council-mail-filtered", id: crypto.randomUUID() };
-  for (const audience_filter of [undefined, null, "", "invalid", ["welcomed"]])
+  for (const audience_filter of [undefined, null, "", "all", "invalid", ["welcomed"]])
     assert.equal((await post({ ...targeted, audience_filter }, cookie)).status, 400);
   assert.equal((await post({ ...targeted, audience_filter: "welcomed" }, cookie)).status, 409);
   assert.equal((await post({ ...targeted, op: "draft", audience_filter: "profile_reviewed" }, cookie)).status, 200);
