@@ -156,7 +156,14 @@ test("approval, membership standing and visibility change independently; origina
       .review_state,
     "pending",
   );
-  assert.equal(profile.history.length, 3);
+  assert.deepEqual(profile.history.map((event) => event.event_type), [
+    "membership_changed", "visibility_changed", "onboarding_changed", "membership_changed",
+  ]);
+  const recorded = profile.history[2];
+  assert.equal(recorded.changes.source_id, profile.history[1].id);
+  assert.equal(recorded.changes.after.profile_reviewed_at, profile.member.profile_reviewed_at);
+  assert.ok(Date.parse(profile.member.profile_reviewed_at));
+  assert.equal(profile.member.welcomed_at, null);
   assert.equal(
     (await read("email-deliveries", before.application.id, cookie))
       .notifications[0].attempts,

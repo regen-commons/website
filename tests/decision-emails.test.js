@@ -219,3 +219,38 @@ test("failed decision delivery stays separate from the decision and becomes inel
     "pending",
   );
 });
+
+test("only confirmed delivery of the current approval checks welcome once", async () => {
+  const provider = createStewardFixtures();
+  await provider.requestCode("steward@example.test");
+  const { token } = await provider.verifyCode("steward@example.test", "123456");
+  const id = provider.ids.application;
+  const approval = membershipCommand({ ...review("approved"), id });
+  const result = await provider.membershipCommand(token, randomUUID(), approval);
+  const { notifications } = await provider.notifications(token, id);
+  const job = notifications.find((row) => row.id === result.notification_id);
+  const member = () => provider.member(token, provider.ids.person);
+  assert.equal(job.delivery_outcome, "bounced");
+  assert.equal((await member()).member.welcomed_at, null);
+  const deliver = (seconds) => provider.recordEmailDelivery({
+    id: job.provider_message_id,
+    outcome: "delivered",
+    at: new Date(Date.parse(job.delivery_occurred_at) + seconds * 1000).toISOString(),
+  });
+  deliver(-1);
+  assert.equal((await member()).member.welcomed_at, null);
+  deliver(1);
+  const saved = await member();
+  assert.ok(saved.member.welcomed_at);
+  assert.equal(saved.member.revision, 2);
+  assert.equal(saved.history[0].changes.source, "welcomed_at");
+  assert.equal(saved.member.publication_state, "draft");
+  deliver(2);
+  assert.deepEqual(await member(), saved);
+  await provider.membershipCommand(token, randomUUID(), {
+    action: "set-onboarding", id: provider.ids.person, revision: 2,
+    welcomed: false, profile_reviewed: false, first_contribution: false,
+  });
+  deliver(3);
+  assert.equal((await member()).member.welcomed_at, null);
+});

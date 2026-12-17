@@ -1072,7 +1072,7 @@
     fieldset.append(
       node(
         "p",
-        "Only published members are attributed on the public library.",
+        "A published entry records each contributor’s first contribution. Only published profiles appear in the public credits.",
         "help",
       ),
     );
