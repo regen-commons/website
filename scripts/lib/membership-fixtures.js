@@ -25,6 +25,48 @@ export function membershipFixtures({
       avatar: null,
       updated_at: new Date(now()).toISOString(),
     });
+  function completeStep(member, field, actorId, sourceId, reason) {
+    if (member[field] || memberEvents.some((event) =>
+      event.member_id === member.id && event.event_type === "onboarding_changed" &&
+      event.changes.before[field] && event.changes.after[field] === null
+    )) return;
+    const before = onboardingDates(member);
+    member[field] = member.updated_at = new Date(now()).toISOString();
+    if (field !== "profile_reviewed_at") member.revision++;
+    memberEvents.push({
+      id: randomUUID(),
+      member_id: member.id,
+      actor_id: actorId,
+      actor_label: "Automatic",
+      created_at: member.updated_at,
+      event_type: "onboarding_changed",
+      revision: member.revision,
+      reason,
+      changes: { before, after: onboardingDates(member), source: field, source_id: sourceId },
+    });
+  }
+  function creditContribution(contribution, memberId, actorId) {
+    if (contribution.publication_state !== "published") return;
+    const member = members.find((m) => m.id === memberId);
+    completeStep(member, "first_contribution_at", actorId, contribution.id,
+      "First contribution credited in the published library.");
+  }
+  function recordEmailDelivery({ id, outcome, at }) {
+    const job = notifications.find((j) => j.provider_message_id === id);
+    if (!job || !id) return;
+    const difference = Date.parse(at) - Date.parse(job.delivery_occurred_at);
+    if (difference < 0 || (difference === 0 && (outcome !== "bounced" || job.delivery_outcome === "bounced"))) return;
+    job.delivery_outcome = outcome;
+    job.delivery_occurred_at = at;
+    if (outcome !== "delivered" || job.channel !== "decision" ||
+        job.status !== "sent" || job.decision_state !== "approved") return;
+    const application = applications.find((a) => a.id === job.application_id);
+    const decision = reviewEvents.find((event) => event.id === job.review_event_id);
+    if (!application?.member_id || application.review_state !== "approved" ||
+        application.revision !== decision?.resulting_revision || job.recipient !== application.email) return;
+    const member = members.find((m) => m.id === application.member_id);
+    completeStep(member, "welcomed_at", decision.actor_id, decision.id, "Approval email delivered.");
+  }
   function profileMatches(application) {
     if (application.member_id) return [];
     const nameKey = (value) => value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -64,6 +106,8 @@ export function membershipFixtures({
   };
   return {
     profileMatches,
+    creditContribution,
+    recordEmailDelivery,
     membershipReviewHistory(id) {
       return structuredClone(
         reviewEvents.filter((e) => e.application_id === id),
@@ -335,6 +379,8 @@ export function membershipFixtures({
           reason,
           changes: { before, after: command.state },
         });
+        if (key === "publication_state" && before !== "published" && command.state === "published")
+          completeStep(item, "profile_reviewed_at", actor.id, memberEvents.at(-1).id, "Member profile published.");
       }
       const result = { id: item.id, revision: item.revision };
       if (onboardingEvent) result.event = onboardingEvent;

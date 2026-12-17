@@ -151,7 +151,7 @@ window.createMembershipUI = function ({
     const root = node("section", null, "membership-controls");
     const review = form(
       "Application review",
-      "Approving, declining or requesting changes sends an email. Reopening sends none. Standing and visibility stay unchanged.",
+      "Approving, declining or requesting changes sends an email. Delivery of an approval marks the member as welcomed. Reopening sends none. Standing and visibility stay unchanged.",
     );
     review.append(
       node(
@@ -351,7 +351,7 @@ window.createMembershipUI = function ({
   function onboarding(member, onSaved) {
     const el = form(
       "Onboarding",
-      "Only the council can see this checklist. Saving won’t send email or publish the profile.",
+      "Steps update when the approval email is delivered, the profile is published or a contribution appears in the library. Only the council can see this checklist. Manual corrections stay in place.",
     );
     el.classList.add("onboarding");
     const controls = steps.map(([key, title]) => {
@@ -651,7 +651,7 @@ window.createMembershipUI = function ({
       standing ? "Membership standing" : "Profile visibility",
       standing
         ? "Record standing independently. This does not approve an application or hide a public profile."
-        : "Published profiles appear on the website. Draft and hidden profiles stay private. Changing visibility does not change membership standing.",
+        : "Publishing shows this profile on the website and records profile review. Hiding it keeps the review date. Membership standing stays unchanged.",
     );
     el.append(node("p", "Current: " + label(member[key]), "state-summary"));
     const choice = select(

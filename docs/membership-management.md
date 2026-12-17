@@ -98,11 +98,24 @@ or **First contribution made** in any order. Choose **Save checklist**.
 To correct a mistake, clear the step and save again. The same checklist
 is available under **Manage profile**.
 
-Steps start unchecked on all profiles. An unchecked step means the council
-has yet to record it. An approval, a published profile or a library credit
-does not check a step automatically. Dates show when a steward recorded a
-step. The profile history identifies the steward and shows corrections.
-Saving sends no email and leaves approval, standing and publication unchanged.
+The [automation migration](../supabase/migrations/20261217001115_automatic_onboarding.sql) tracks new
+events for each member. It leaves existing dates and past activity alone.
+
+- **Welcomed** requires a delivered approval email for the current application
+  revision and recipient. A receipt, a provider accepting a send, a bounce or
+  a delivery for a superseded decision does not count. Both orders of the
+  delivery webhook and send result are supported.
+- **Profile reviewed** is recorded when the council publishes the profile.
+  Saving a draft or approving an application alone does not count.
+- **First contribution made** is recorded for each credited member when their
+  contribution is published in the library or they are added to an already
+  published entry. Hidden or draft entries wait for publication.
+
+Dates show when each step was recorded. The private history labels automatic
+updates and identifies manual corrections. Hiding a profile or removing a credit
+does not undo a milestone. If a steward clears a step, it stays unchecked until
+a steward checks it again. Checklist changes never send email or change approval,
+standing or visibility.
 
 The [onboarding migration](../supabase/migrations/20261216232557_member_onboarding.sql) adds three
 steward-only timestamps. Apply it before deploying the updated API.

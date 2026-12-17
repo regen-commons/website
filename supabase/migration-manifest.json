@@ -196,6 +196,11 @@
       "file": "20261216232557_member_onboarding.sql",
       "owner": "website",
       "sha256": "e70beb7564fba5614743d64f611d176743f7c790d93889b08040089f4b5561ed"
+    },
+    {
+      "file": "20261217001115_automatic_onboarding.sql",
+      "owner": "website",
+      "sha256": "62fbfd8aa15bb777927d1d465740933f8f3bf30a7021ef59e4ac29606f4c8efa"
     }
   ]
 }

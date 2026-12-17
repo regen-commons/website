@@ -559,6 +559,11 @@ export function createStewardFixtures({
       if (item.publication_state !== body.state) {
         item.publication_state = body.state;
         item.revision++;
+        if (body.resource === "contributions" && body.state === "published") {
+          for (const credit of relationships.contributionMembers)
+            if (credit.contribution_id === item.id)
+              membership.creditContribution(item, credit.member_id, actor.id);
+        }
         events.push({
           id: randomUUID(),
           resource: body.resource,
@@ -612,16 +617,17 @@ export function createStewardFixtures({
       }
       const { contributor_ids, ...fields } = body.payload;
       Object.assign(item, fields, { revision: item.revision + 1 });
-      relationships.contributionMembers =
-        relationships.contributionMembers.filter(
-          (r) => r.contribution_id !== item.id,
-        );
-      contributor_ids.forEach((id) =>
-        relationships.contributionMembers.push({
-          contribution_id: item.id,
-          member_id: id,
-        }),
+      const previous = new Set(relationships.contributionMembers
+        .filter((credit) => credit.contribution_id === item.id)
+        .map((credit) => credit.member_id));
+      relationships.contributionMembers = relationships.contributionMembers.filter(
+        (credit) => credit.contribution_id !== item.id || contributor_ids.includes(credit.member_id),
       );
+      for (const id of new Set(contributor_ids)) {
+        if (previous.has(id)) continue;
+        relationships.contributionMembers.push({ contribution_id: item.id, member_id: id });
+        membership.creditContribution(item, id, actor.id);
+      }
       events.push({
         id: randomUUID(),
         resource: "contributions",

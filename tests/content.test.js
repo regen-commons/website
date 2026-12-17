@@ -150,6 +150,13 @@ test("contribution creation is immediately public and repeatable; edits preserve
   assert.equal(first.status, 200);
   const { id } = await first.json();
   assert.equal((await post("/api/admin", body, cookie)).status, 200);
+  const member = async (memberId) =>
+    (await get("/api/admin?resource=member&id=" + memberId, cookie)).json();
+  const credit = await member(draft.id);
+  assert.ok(credit.member.first_contribution_at);
+  assert.equal(credit.member.publication_state, "draft");
+  assert.equal(credit.history.filter((e) => e.changes.source === "first_contribution_at").length, 1);
+  assert.ok((await member(organization.id)).member.first_contribution_at);
   let published = (await (await get("/api/contributions")).json())
     .contributions;
   assert.equal(published.filter((c) => c.id === id).length, 1);
@@ -209,6 +216,7 @@ test("contribution creation is immediately public and repeatable; edits preserve
   ).json();
   assert.equal(detail.item.publication_state, "hidden");
   assert.equal(detail.item.revision, 3);
+  assert.equal((await member(draft.id)).member.first_contribution_at, credit.member.first_contribution_at);
   assert.equal(detail.history.length, 3);
   assert.equal(
     (

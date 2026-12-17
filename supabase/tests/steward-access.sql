@@ -71,7 +71,14 @@ do $$ begin
   begin update public.applications set review_state='accepted'; raise exception 'steward accepted without authority'; exception when insufficient_privilege then null; end;
   begin insert into private.steward_roles(user_id,active) values ('91000000-0000-4000-8000-000000000002',true); raise exception 'steward granted roles'; exception when insufficient_privilege then null; end;
 end $$;
--- Onboarding is manual even for a published profile or a linked contribution.
+-- Historical imports have no acting steward. Clients cannot call automation helpers.
+select pg_temp.assert_true(not exists(
+  select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='private' and p.proname in (
+    'complete_onboarding_step','onboarding_delivery','onboarding_publication','onboarding_library'
+  ) and (p.prosecdef or has_function_privilege('anon',p.oid,'execute')
+    or has_function_privilege('authenticated',p.oid,'execute'))
+),'automation helper exposed or elevated');
 do $$
 declare
   cmd jsonb:=current_setting('test.onboarding_command')::jsonb;
