@@ -201,6 +201,11 @@
       "file": "20261217003001_automatic_onboarding.sql",
       "owner": "website",
       "sha256": "2ad3291818f80651d5bcdea75f4bb9d721a9caaa13fb04c33217572eeb1c592d"
+    },
+    {
+      "file": "20261217004335_council_onboarding_filters.sql",
+      "owner": "website",
+      "sha256": "19a1d89412cc0c7d22f7f977ad2bf1a3915b0a46a3f33eca701b3696c0cc427a"
     }
   ]
 }
