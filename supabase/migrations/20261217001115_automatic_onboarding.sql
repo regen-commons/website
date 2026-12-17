@@ -47,6 +47,29 @@ begin
 end $$;
 revoke all on function private.complete_onboarding_step(uuid,text,uuid,uuid) from public,anon,authenticated;
 
+create or replace function private.finish_notification(p_job_id uuid,p_lease uuid,p_status text,p_provider_message_id uuid,p_failure_code text)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+begin
+  if p_status is null or p_status not in ('sent','failed','skipped','needs_review')
+    or (p_provider_message_id is not null and p_status<>'sent')
+    or (p_failure_code is not null and p_status='sent') then
+    raise sqlstate 'PT400' using message='invalid_notification_result';
+  end if;
+  -- Match retry_notification and membership decisions: lock the application
+  -- before its job. An early webhook may already be waiting to credit it.
+  if p_status='sent' and p_provider_message_id is not null then
+    perform 1 from private.notification_jobs j join public.applications a on a.id=j.application_id
+      where j.id=p_job_id and j.channel='decision' and j.decision_state='approved'
+        and j.status='sending' and j.lease_id=p_lease
+      for share of a;
+  end if;
+  update private.notification_jobs set status=p_status,provider_message_id=p_provider_message_id,
+    failure_code=p_failure_code,updated_at=now()
+    where id=p_job_id and lease_id=p_lease and status='sending';
+  if not found then raise sqlstate 'PT409' using message='notification_lease_conflict'; end if;
+  return '[]'::jsonb;
+end $$;
+
 -- Delivery can be committed before or after the send result. Both paths
 -- serialize on the message ID and then read the two records together.
 create function private.onboarding_delivery() returns trigger
