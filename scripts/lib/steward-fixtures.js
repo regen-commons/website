@@ -281,7 +281,13 @@ export function createStewardFixtures({
                   members.find((m) => m.id === a.member_id)?.membership_status
                 )
             )
-            .map((a) => ({ id: a.id, name: a.display_name })),
+            .map((a) => {
+              const member = members.find((m) => m.id === a.member_id);
+              const missing = member ? ["welcomed", "profile_reviewed", "first_contribution"]
+                .filter((key) => !member[key + "_at"]) : [];
+              const filters = missing.length ? ["all", "incomplete", ...missing] : ["all"];
+              return { id: a.id, name: a.display_name, filters };
+            }),
           items: [...mail.values()].filter((item) => item.author === actor.id).reverse(),
         };
       const old = mail.get(p.id);
@@ -291,8 +297,15 @@ export function createStewardFixtures({
         (p.op === "cancel" && old?.state !== "scheduled")
       )
         throw new AdminError(409, "revision_conflict");
+      if (p.op !== "cancel" && !p.audience_filter && old?.audience_filter && old.audience_filter !== "all")
+        throw new AdminError(400, "invalid_mail_filter");
+      if (p.op === "schedule" && p.audience_filter && p.audience_filter !== "all") {
+        const { audience } = await this.councilMail(token, { op: "list" });
+        if (!audience.some((a) => a.filters.includes(p.audience_filter) && !p.excluded.includes(a.id)))
+          throw new AdminError(409, "mail_no_recipients");
+      }
       mail.set(p.id, {
-        ...(p.op === "cancel" ? old : p),
+        ...(p.op === "cancel" ? old : { ...p, audience_filter: p.audience_filter || "all" }),
         author: actor.id,
         revision: p.revision + 1,
         state: { schedule: "scheduled", cancel: "cancelled", draft: "draft", test: "simulated" }[

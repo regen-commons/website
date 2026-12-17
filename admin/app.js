@@ -4,6 +4,8 @@
   const messages = {
     mail_permission_required: "You need council email permission to use Communications.",
     invalid_mail: "Check the subject and message. Choose a future time to schedule an email.",
+    invalid_mail_filter: "Reload Communications and check the audience before saving.",
+    mail_no_recipients: "No recipients still match. Refresh Communications and review your audience.",
     mail_offline: "The email worker is offline. Save a draft and try again later.",
     invalid_code:
       "That code is invalid or expired. Check the code, or request a new one.",
@@ -1228,6 +1230,13 @@
   });
   function renderMail({ ready, audience, items }) {
     const root = $("communications");
+    const filters = new Map([
+      ["all", "All eligible members"],
+      ["incomplete", "Any incomplete step"],
+      ["welcomed", "Needs welcome"],
+      ["profile_reviewed", "Needs profile review"],
+      ["first_contribution", "Awaiting first contribution"],
+    ]);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const when = (value) =>
       new Date(value).toLocaleString(undefined, {
@@ -1256,34 +1265,57 @@
         max: 6000,
       });
       body.rows = 10;
+      const filter = node("select");
+      filter.id = "mail-onboarding";
+      const caption = node("label", "Onboarding filter");
+      caption.htmlFor = filter.id;
+      for (const [key, title] of filters) filter.add(new Option(title, key));
+      filter.value = item.audience_filter ?? "all";
+      filter.required = true;
+      form.append(caption, filter, node("p",
+        "The audience updates when sending starts. Follow-ups only include members with a linked checklist.",
+        "help"));
       const people = node("details");
       const count = node("summary");
+      count.setAttribute("aria-live", "polite");
       people.append(
         count,
         node(
           "p",
-          "Clear a name to exclude that person. Newly approved individuals are included automatically."
+          "Clear a name to exclude that person, even if you switch filters."
         )
       );
       const excluded = new Set(item.excluded);
+      const names = node("div");
+      people.append(names);
+      let selected = [];
       function recount() {
-        count.textContent =
-          audience.filter((a) => !excluded.has(a.id)).length + " individual recipients now";
+        selected = audience.filter((a) =>
+          (filter.value === "all" || a.filters?.includes(filter.value)) && !excluded.has(a.id)
+        );
+        count.textContent = selected.length + (selected.length === 1 ? " recipient now" : " recipients now");
       }
-      for (const person of audience) {
-        const label = node("label");
-        const box = node("input");
-        box.type = "checkbox";
-        box.checked = !excluded.has(person.id);
-        box.onchange = () => {
-          if (box.checked) excluded.delete(person.id);
-          else excluded.add(person.id);
-          recount();
-        };
-        label.append(box, document.createTextNode(" " + person.name));
-        people.append(label);
+      function updateAudience() {
+        names.replaceChildren();
+        for (const person of audience) {
+          if (filter.value !== "all" && !person.filters?.includes(filter.value)) continue;
+          const label = node("label");
+          const box = node("input");
+          box.type = "checkbox";
+          box.checked = !excluded.has(person.id);
+          box.onchange = () => {
+            if (box.checked) excluded.delete(person.id);
+            else excluded.add(person.id);
+            recount();
+          };
+          label.append(box, document.createTextNode(" " + person.name));
+          names.append(label);
+        }
+        if (!names.childElementCount) names.append(node("p", "No members match this filter."));
+        recount();
       }
-      recount();
+      filter.addEventListener("change", updateAudience);
+      updateAudience();
       form.append(people);
       const time = control(form, "send-at", "Send date and time (" + zone + ")");
       time.type = "datetime-local";
@@ -1309,7 +1341,9 @@
         performWrite(
           form,
           {
-            action: "council-mail",
+            // An older API must reject a targeted send rather than silently drop its filter.
+            action: filter.value === "all" ? "council-mail" : "council-mail-filtered",
+            audience_filter: filter.value,
             op,
             id: op === "test" ? crypto.randomUUID() : id,
             revision: op === "test" ? 0 : revision,
@@ -1337,7 +1371,7 @@
             () => save("schedule"),
             true
           );
-          send.disabled = !ready || !time.value;
+          send.disabled = !ready || !time.value || !selected.length;
           preview.replaceChildren(
             heading,
             node("p", body.value.trim(), "mail-copy"),
@@ -1350,8 +1384,9 @@
             ),
             node(
               "p",
-              count.textContent + ". Approvals and exclusions are checked again at send time."
+              filters.get(filter.value) + " · " + count.textContent + ". Eligibility, progress and exclusions are checked again when sending starts."
             ),
+            node("p", selected.length ? selected.map((person) => person.name).join(", ") : "Change the audience to schedule this email.", "help"),
             send
           );
           heading.focus();
@@ -1366,7 +1401,7 @@
         button(item.state === "scheduled" ? "Move to drafts" : "Save draft", () => save("draft")),
         button("Discard edits", () => loadView())
       );
-      form.oninput = () => {
+      form.oninput = form.onchange = () => {
         preview.replaceChildren();
         status.textContent = "";
       };
@@ -1403,6 +1438,7 @@
         details,
         node("p", label(item.state) + (item.send_at ? " · " + when(item.send_at) + " " + zone : ""))
       );
+      if (!item.test) card.append(node("p", filters.get(item.audience_filter ?? "all"), "help"));
       if (Number.isInteger(item.total))
         card.append(
           node(
@@ -1419,7 +1455,7 @@
         );
       if (item.state === "failed")
         card.append(
-          node("p", "Check the audience and Resend activity before arranging another send.")
+          node("p", item.total === 0 ? "No eligible recipients remained when sending started." : "Check the audience and Resend activity before arranging another send.")
         );
       if (!item.test && ["draft", "scheduled"].includes(item.state)) {
         card.append(button("Edit email", () => compose(item)));

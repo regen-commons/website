@@ -208,6 +208,17 @@ profiles, organizations, recorded opt-outs and known bounces are excluded.
 Each normalized email address gets one envelope. These rules apply only to
 council invitations and do not change membership standing.
 
+In **Write email**, choose **All eligible members**, **Any incomplete step**,
+**Needs welcome**, **Needs profile review** or **Awaiting first contribution**.
+Targeted follow-ups require a linked checklist. An address shared by different
+eligible profiles stays out of targeted mail. Expand the count to exclude
+individuals. Exclusions persist when you change filters.
+
+Drafts and schedules keep the filter. Preview shows who matches now. The
+worker checks eligibility, progress and exclusions again when sending starts,
+then keeps that recipient list for retries. Nobody receives an email if the
+filtered list becomes empty. An invitation never changes onboarding progress.
+
 Save a draft, send a test to your verified sign-in address, then preview the
 plain text and check both local time and UTC. A test leaves edits unsaved.
 Schedule from the preview. Edit or cancel before dispatch starts. Each sender

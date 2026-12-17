@@ -53,11 +53,14 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
           res.setHeader("Set-Cookie", cookie());
           return res.status(200).json({ ok: true });
         }
-        if (body.action === "council-mail") {
+        if (body.action === "council-mail" || body.action === "council-mail-filtered") {
           if (!token) throw new AdminError(401, "sign_in_required");
           const db = provider();
           await db.authorize(token);
-          const { op, id, revision, subject, body: content, send_at, excluded } = body;
+          const { op, id, revision, subject, body: content, send_at, excluded, audience_filter } = body;
+          if ((body.action === "council-mail-filtered" && !audience_filter) ||
+              (audience_filter !== undefined && !["all", "incomplete", "welcomed", "profile_reviewed", "first_contribution"].includes(audience_filter)))
+            throw new AdminError(400, "invalid_mail_filter");
           if (
             !["draft", "schedule", "cancel", "test"].includes(op) ||
             typeof id !== "string" ||
@@ -90,6 +93,7 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
               body: content,
               send_at,
               excluded,
+              audience_filter,
             })
           );
         }
