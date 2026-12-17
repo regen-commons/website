@@ -98,7 +98,7 @@ or **First contribution made** in any order. Choose **Save checklist**.
 To correct a mistake, clear the step and save again. The same checklist
 is available under **Manage profile**.
 
-The [automation migration](../supabase/migrations/20261217001115_automatic_onboarding.sql) tracks new
+The [automation migration](../supabase/migrations/20261217003001_automatic_onboarding.sql) tracks new
 events for each member. It leaves existing dates and past activity alone.
 
 - **Welcomed** requires a delivered approval email for the current application
