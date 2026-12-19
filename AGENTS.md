@@ -85,9 +85,12 @@ claim live delivery or production readiness from fixture tests.
 
 ## Merging and production
 
-Every merge into `main` deploys the site and its API to production through the
-Vercel Git integration, and nothing else deploys production: no deploy script,
-no branch or command-line deploys. `.vercelignore` limits the upload to the
+`develop` is the integration branch: pull requests target it and merge there on
+proof. `main` is production: every merge into it deploys the site and its API
+through the Vercel Git integration, and nothing else deploys production (no
+deploy script, no command-line deploys). afo releases by promoting `develop`
+into `main`; an agent merges into `main` only when he asks for that release
+(his decision of 18 Dec 2026, which replaces live-from-main of 21 Nov). `.vercelignore` limits the upload to the
 files the site serves ([docs/development.md](docs/development.md#production-deploys)). [.agents/merge-policy.json](.agents/merge-policy.json)
 sets the merge tiers: routine and sensitive changes merge on proof, and a
 critical change (intake, row-level security, auth, migrations, deploy and CI)
