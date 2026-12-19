@@ -1,5 +1,66 @@
 # Steward dashboard verification
 
+## Council route — 11 November 2026
+
+The dashboard shell is now `council.html`, served at `/council`. Legacy `/admin`
+and `/admin.html` links redirect permanently; browser assets and `/api/admin`
+retain their existing paths. Vercel's dashboard security headers now target
+`/council`. Initial public HTTP checks returned 200 for `/admin` and 404 for
+`/council`; the production release below completed the route cutover.
+
+`npm run check`, all 30 tests, and `npm run smoke` passed on Node 22.22.1.
+The route regression covers direct clean/HTML paths, legacy redirects with a
+query string, fixture guidance, and unchanged asset URLs. Tests and smoke used
+temporary loopback fixture servers; no external submissions were made.
+
+Rendered local fixtures in Brave at 1460×780 and 390×844 verified the redirected
+URL, keyboard submission, invalid-code feedback, authorized Applications and
+Members, sign-out, and non-steward denial. Both widths had no horizontal overflow.
+No site-script console errors were observed; a browser extension logged click
+handler errors. Screenshots are ignored local artifacts under
+`artifacts/council-route/`. This evidence does not prove hosted code delivery or
+the council recipients' completed sign-ins.
+
+The four user-confirmed council accounts were created in Regen Commons /
+Platform (the same `ztygpuzldujfsqrubxic` project formerly named Website) through
+the Auth admin API, with confirmed emails and no assigned passwords or invitation
+emails. Administrator SQL granted their active `private.steward_roles` rows.
+Post-commit readback verified all four email identities and active roles, with
+five active stewards in total. The roster and credential are not committed; the
+temporary credential copy was removed. Recipients' own code delivery and sign-in
+remain unverified. The existing dashboard still checks each user's active
+role and session; no schema, grants, or policies changed.
+
+### Production release
+
+Release commit `b3a8a6b2c60426b6f6935549ff1f366c6b49517d` on
+`codex/council-route` preserves production baseline `f019023` and adds the council
+route. It was deployed to Regen Commons / website as
+`dpl_hjisD8XWnXkL3ggSjznt9Jr1qKVj` (production, READY, static HTML, about 16 seconds
+to build). The route and redirect rules are versioned for subsequent builds;
+this source change brings the published release into `main`.
+
+The exact release passed `npm run check` (75 JavaScript files/inline scripts),
+all 81 tests, and `npm run smoke` (seven pages) inside the isolated development
+machine on Node 22.23.4. No schema or provider configuration changed.
+
+Live HTTP verified `https://regencommons.com/council` returns 200 with no-store,
+frame denial, no-referrer, and noindex headers. `/admin` returns 308 to `/council`;
+Vercel first normalizes `/admin.html` and `/admin/` to `/admin`, then redirects to
+`/council`. Query strings survive. Existing dashboard JS paths return 200, and
+an anonymous session request returns 401 with private/no-store caching.
+
+Brave loaded the live sign-in page at 1460×837 and 390×844 without horizontal
+overflow or console errors. The old URL preserved both a query string and the
+`#members` fragment. Keyboard focus moves from email to the submit button. No
+live sign-in codes or form submissions were sent. Ignored screenshots are under
+`artifacts/council-route/live-*.jpg`. An immediate deployment-scoped runtime-log
+scan found no error or fatal entries; this is a short observation window.
+
+Vercel's normal ignored-build rule canceled the first attempt because the release
+was outside `main`/`develop`. The successful deployment used a scoped build
+command override for this user-authorized release.
+
 Evidence collected on 29 October 2026 on `codex/steward-dashboard`, above
 foundation commit `b552d9a`. Dashboard implementation is scoped separately from
 the foundation PRs. The PR records CI results for the published commit; the
@@ -133,3 +194,56 @@ Dependency installation retained lockfile version 1 and pinned the Supabase SDK.
 tree (one high in `form-data`, four low). The new Supabase dependency was not
 named in those findings. Dependency remediation is separate from this slice;
 the existing `punycode` deprecation warning also remains.
+
+## Council usability — 11 November 2026
+
+The sign-in card now reserves the natural height of both forms in a shared grid
+row. The inactive form remains hidden from sight and keyboard/accessibility
+navigation. A three-line status area reserves space for loading and ordinary
+errors. This avoids a hard-coded card height or clipped messages. Native select
+controls have a theme-aware arrow inset 0.8rem from the edge and 2.5rem of end
+padding; forced-colors mode retains the platform arrow.
+
+Membership type and review-state changes apply immediately. Search applies after
+a 250ms typing pause or Enter. The Apply filters button is removed from the
+membership queue. Filter changes reset pagination, retain control focus and
+announce the result count. Pending search timers are cleared on navigation or
+sign-out, and existing generation guards continue rejecting stale read results.
+
+The code change does not alter authentication, authorization, membership rules
+or API contracts. Other content-management filters keep their existing behavior.
+No animation was introduced.
+
+`npm run check`, all 88 behavioral tests, and `npm run smoke` pass in the isolated
+dev machine. In-app Chromium rendered synthetic fixtures at desktop 1280px and
+mobile 390px. The desktop sign-in card stays at 512.36px and top 107.52px across
+email, code and invalid-code states. Mobile stays at 525.45px and top 160.68px
+across the same states. These figures include the closed fixture help panel.
+The inactive form is absent from the accessibility tree.
+
+Rendered filtering covered automatic organization selection, live name search,
+Enter, keyboard dropdown selection, search focus remaining in the field, clearing
+filters, no matches, a delayed read and a one-time 503 with a successful keyboard
+retry. Dark mobile and light desktop show padded arrows and no horizontal
+overflow. Local scenarios were reset to normal. The shared cached Modern Web
+Guidance entrypoint remains unavailable inside this machine; repository standards
+and rendered checks supplied the browser proof.
+
+### Hosted usability release
+
+Commit `5dd6b20baccfb629eeeaf0fbadadfcf94d4d01bc` on `codex/about-contact` is
+production READY as `dpl_M7scijv6VWicdTpBhTToAtfz4ehj`, with the existing
+`regencommons.com` alias. This is a website-only follow-up to the authorized
+release; no agent, schema or provider settings changed. The production HTML,
+`admin/app.js` and `admin/style.css` each returned 200 and matched the tested
+release bytes.
+
+After reloading the authenticated live dashboard, a deliberately unmatched search
+automatically showed the filtered-empty state, retained focus in Search and
+showed no Apply filters button. The dropdown end padding read back as 40px.
+Clearing search restored the existing full queue and kept focus in the field.
+The temporary verification search was removed. The live browser reported no
+warnings/errors, and its signed-in state was preserved. Existing tabs need one
+reload to replace their already-loaded script and stylesheet. Local geometry
+checks above establish the multi-step sign-in behavior; no further real sign-in
+codes or membership submissions were sent for this UI follow-up.

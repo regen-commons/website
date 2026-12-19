@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
 import { readFile } from "node:fs/promises";
-import { handlers } from "./fixtures.js";
+import { createFixtureHandlers } from "./fixtures.js";
 import { resolvePublicFile } from "./site-files.js";
 import { createScenarios } from "./scenarios.js";
 import { createAdminHandler } from "../../api/admin.js";
@@ -9,7 +9,8 @@ import { createStewardFixtures } from "./steward-fixtures.js";
 
 const root = new URL("../../", import.meta.url);
 const banner = '<aside aria-label="Local development" style="position:fixed;bottom:0;left:0;right:0;z-index:2147483647;background:#173c2c;color:white;padding:6px 12px;font:13px system-ui;text-align:center">Local demo · synthetic data · submissions stay in memory · restart to reset</aside>';
-const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", svg: "image/svg+xml", woff2: "font/woff2" };
+const types = { html: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8", svg: "image/svg+xml", woff2: "font/woff2",
+  png: "image/png", webp: "image/webp", txt: "text/plain; charset=utf-8", xml: "application/xml; charset=utf-8" };
 
 function json(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -42,6 +43,7 @@ async function readBody(req, limit) {
 
 export function createLocalServer({ stewardProvider = createStewardFixtures() } = {}) {
   const scenarios = createScenarios();
+  const handlers = createFixtureHandlers(stewardProvider);
   const admin = createAdminHandler({ provider: () => stewardProvider, secureCookies: false, origin: (req) => `http://${req.headers.host}` });
   return createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -63,7 +65,7 @@ export function createLocalServer({ stewardProvider = createStewardFixtures() } 
       }
       const handler = path === "/api/admin" ? admin : handlers[path];
       if (handler) {
-        if (req.method === "POST") req.body = await readBody(req, path === "/api/apply" ? 32768 : 8192);
+        if (req.method === "POST") req.body = await readBody(req, ["/api/apply","/api/admin","/api/feedback","/api/contact"].includes(path) ? 32768 : 8192);
         if (await scenarios.respond(req, res, path)) return;
         // Do not let forwarded headers bypass the real handlers' local rate limits.
         delete req.headers["x-forwarded-for"];
@@ -79,13 +81,17 @@ export function createLocalServer({ stewardProvider = createStewardFixtures() } 
         res.setHeader("Allow", "GET, HEAD");
         return json(res, 405, { error: "method_not_allowed" });
       }
+      if (["/admin", "/admin/", "/admin.html"].includes(path)) {
+        res.writeHead(308, { Location: `/council${url.search}` });
+        return res.end();
+      }
       const file = resolvePublicFile(path);
       if (!file) return json(res, 404, { error: "not_found" });
       const type = file.split(".").at(-1);
       let content = await readFile(new URL(file, root));
       if (type === "html") content = content.toString("utf8");
-      if (file === "admin.html") content = content.replace('id="demo-help" hidden', 'id="demo-help"');
-      if (type === "html") content = content.replace("</body>", `${file === "admin.html" ? '<aside class="dev-banner">Local demo · synthetic data · no email is sent · restart to reset</aside>' : banner}</body>`);
+      if (file === "council.html") content = content.replace('id="demo-help" hidden', 'id="demo-help"');
+      if (type === "html") content = content.replace("</body>", `${file === "council.html" ? '<aside class="dev-banner">Local demo · synthetic data · no email is sent · restart to reset</aside>' : banner}</body>`);
       // Match the text compression used by the deployment CDN. Fonts are
       // already compressed and must remain byte-for-byte intact.
       if (["html", "css", "js", "svg"].includes(type)) {

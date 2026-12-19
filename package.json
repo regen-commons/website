@@ -3,21 +3,27 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Regen Commons public site — static frontend + Vercel serverless functions backed by Notion and Resend.",
+  "description": "Regen Commons public site — static frontend + Supabase-backed Vercel functions and steward dashboard.",
   "scripts": {
     "dev": "node scripts/dev.js",
     "dev:live": "vercel dev --listen 3502",
     "check": "node scripts/check.js",
+    "lint": "node scripts/lint/run.mjs",
+    "lint:shrink": "node scripts/lint/run.mjs shrink",
     "test": "node --test",
-    "smoke": "node scripts/smoke.js",
-    "deploy": "vercel deploy --prod"
+    "smoke": "node scripts/smoke.js"
   },
   "dependencies": {
     "@notionhq/client": "^2.2.15",
     "@supabase/supabase-js": "2.118.0",
-    "resend": "^4.0.0"
+    "resend": "^4.0.0",
+    "svix": "2.9.1"
   },
   "engines": {
     "node": "22.x"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "oxlint": "1.94.0"
   }
 }

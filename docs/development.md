@@ -29,7 +29,7 @@ member is excluded. A new application succeeds locally but stays off the public
 map. A new seed appears in `/api/seeds`. All submitted data disappears on restart.
 Use `example.test` addresses and invented content.
 
-The `/admin` dashboard has a separate synthetic steward provider. Request a code
+The `/council` dashboard has a separate synthetic steward provider. Request a code
 for `steward@example.test`, then enter `123456`; no mail is sent. Its applications
 and curated profiles are independent of the public Notion fixtures. See
 [steward setup](steward-dashboard.md) for access-denial examples, the actual
@@ -43,7 +43,7 @@ dependency manager so there is one lockfile.
 
 | Command | Evidence |
 |---|---|
-| `npm run check` | JS/inline-script syntax, local page link targets, JSON parsing |
+| `npm run check` | JS/inline-script syntax, local page link targets, JSON parsing, then oxlint, Biome formatting and the project rules (HTML sinks, provider timeouts, API log contents) against the shrink-only `.agents/lint-baseline.json` |
 | `npm test` | HTTP behavior, credential isolation, public data filtering, validation, body limits, rate limiting, seed/save and list state transitions |
 | `npm run smoke` | Six pages/assets, public API reads/writes, pending application exclusion, steward sign-in and authorized queue |
 
@@ -59,6 +59,19 @@ in the [assessment](assessment-2026-10-29.md). Full accessibility, visual
 regression, and live-provider testing remain separate work. The seed/map
 [verification record](local-flow-verification.md) includes the current browser
 results and steps to reproduce failures.
+
+## Share images
+
+Link previews use the 1200×630 images in `assets/share/`, named by each page's
+`og:image` tag; `npm run check` fails if a named image is missing. To change a
+headline or the design, edit `scripts/share-images/template.html`, then run
+`sh scripts/share-images/render.sh` from the repository root. It needs Chrome or
+Brave for the images and `rsvg-convert` (`brew install librsvg`) for the PNG
+icons. It runs on the Mac rather than the dev machine because it drives a desktop
+browser; it runs no repository dependencies. The template draws on a canvas, so
+it can also be opened through a local server and the canvas saved from the
+browser. Platforms cache previews: after deploying, refresh them with LinkedIn's
+Post Inspector and the other platforms' sharing debuggers.
 
 ## Reproduce loading and failure states
 
@@ -86,26 +99,69 @@ own rate limits still apply after a synthetic failure is cleared.
 - **Port occupied:** the server refuses to replace the occupant. Reuse the
   existing instance or run `PORT=3503 npm run dev`. Stop only your own process.
 - **HTTP 429:** the actual handlers limit applications to three attempts/hour
-  and seeds to six; invalid attempts also consume quota. Restart local dev to reset.
+  and seeds to six valid saves per clock hour; invalid inputs and acknowledged retries do not consume additional quota. Restart local dev to reset.
 - **Dependency import fails:** run `npm ci` from the repository root. Preserve
   the lockfile. The inherited v1 lockfile may make npm fetch supplemental metadata.
 - **`listen EPERM` inside an agent sandbox:** allow the bounded command to bind
   loopback using the harness permission flow. Do not alter repository/global
   sandbox policy.
-- **Node routes into an unavailable VM:** on the machine assessed on 29 October
-  2026, `node`, `npm`, and `bun` on PATH were dev-machine wrappers. For that
-  machine, this session-local override uses an existing local runtime:
+- **`[dev-machine] not run: this agent's sandbox blocks the connection`, or
+  `start VM: timed out waiting for VM to start`:** the machine is fine, and the
+  agent's sandbox is blocking the connection to it. See
+  [the dev machine](#the-dev-machine).
 
-  ```sh
-  export PATH=/Users/afo/.local/share/mise/installs/node/22.22.1/bin:/Users/afo/.bun/bin:$PATH
-  node --version
-  npm run dev
-  ```
+## The dev machine
 
-  Other contributors should select their own Node 22 installation. No global
-  runtime or Codex configuration changes are needed.
+On the maintainer's Mac, this repository runs in an isolated OrbStack machine
+named `regen-commons-site`. `node`, `npm`, `npx`, and `bun` started in the main
+checkout or in a worktree of it run inside the machine, so dependencies live
+there and `node_modules` stays empty on the Mac. Editing and Git stay on the Mac,
+and a local server still answers at `127.0.0.1:<port>` there. Other contributors
+have none of this and use their own Node 22.
+
+The quick start and the three checks above work unchanged. Anything that needs
+the Vercel CLI, a live provider, Docker, or `psql` does not: that covers
+`npm run dev:live`, `scripts/sync-*`, and the disposable SQL suites, which CI
+runs. The machine can reach only package and toolchain hosts.
+Inside it, a command can change files but cannot create or remove folders outside
+`node_modules`, so make a new folder on the Mac first.
+
+When working on that Mac:
+
+- Work in the main checkout or in a worktree of it under `~/.codex/worktrees/`.
+  The machine cannot open a worktree anywhere else. A separate clone, in
+  `/private/tmp` for example, is never routed, so its code runs directly on the
+  Mac with no isolation.
+- If a command cannot reach the machine, do not override `PATH` or call a runtime
+  by its full path. Both run the code on the Mac. Report it instead.
+- A Codex chat reaches the machine only with **Custom (config.toml)** selected in
+  the permissions control below the composer, or with approval to run the command
+  outside the sandbox. Either way the command still runs in the machine.
+
+## Production deploys
+
+Production comes only from the Vercel Git integration: every merge into `main`
+deploys the site and its API. There is no deploy script, and no one deploys
+production from a branch or the command line; `.agents/policy.json` makes the
+agent guards ask before `vercel deploy`. Task branches get no preview: the
+project's Ignored Build Step builds only `main` and `develop`.
+
+`.vercelignore` limits the upload to the public files the fixture server serves
+(`scripts/lib/site-files.js`), the API, the root contracts the API imports, the
+font licenses, and `package.json`, `package-lock.json` and `vercel.json`.
+`scripts/lib/vercel-ignore.js` generates it, and `tests/vercelignore.test.js`
+fails when the two drift apart or when docs, migrations, tests or tooling would
+be uploaded. Add a new public file to `site-files.js`, then regenerate:
+
+```sh
+node -e 'import("./scripts/lib/vercel-ignore.js").then((m) => process.stdout.write(m.vercelIgnore()))' > .vercelignore
+```
 
 ## Live integration workflow
+
+The [content management guide](content-management.md) owns the new Supabase
+runtime configuration and migration gates. The older Notion setup below is a
+historical reference while production cutover is pending.
 
 `npm run dev:live` reserves port 3502 for Vercel's emulator. It requires a
 separately installed Vercel CLI, an authorized project link, and development

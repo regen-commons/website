@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
+    />
+    <title>Steward desk · Regen Commons</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script src="/admin/theme.js"></script>
+    <link rel="stylesheet" href="/admin/style.css" />
+    <script src="/logo-canvas.js" defer></script>
+    <script src="/admin/membership.js" defer></script>
+    <script src="/admin/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="masthead">
+      <a class="wordmark logo-mark" href="/">
+        <canvas
+          id="logo-canvas"
+          width="76"
+          height="76"
+          data-static
+          aria-hidden="true"
+        ></canvas>
+        <span class="logo-mark-label">Regen Commons</span>
+      </a>
+      <div class="header-actions">
+        <span class="desk-label">Steward desk</span>
+        <button
+          id="workspace-menu-toggle"
+          class="workspace-menu-toggle"
+          type="button"
+          aria-label="Workspace menu"
+          aria-controls="workspace-navigation"
+          aria-expanded="false"
+          popovertarget="workspace-navigation"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+        <button
+          id="theme-toggle"
+          class="theme-toggle"
+          type="button"
+          aria-label="Switch to light theme"
+        >
+          <svg aria-hidden="true" class="icon-sun" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+          <svg aria-hidden="true" class="icon-moon" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <section id="login" class="login panel">
+        <p class="eyebrow">Care for the commons</p>
+        <h1>Steward sign-in</h1>
+        <div class="login-steps">
+          <form id="email-form" method="post" action="/api/admin">
+            <p class="muted login-description">
+              Manage membership requests, messages, Seeds, and Contributions.
+            </p>
+            <label for="email">Steward email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              autocapitalize="off"
+              spellcheck="false"
+              required
+              maxlength="254"
+              aria-describedby="access-help"
+            />
+            <p id="access-help" class="help">
+              Access is granted by a project administrator. Signing in does not
+              create a steward account.
+            </p>
+            <button type="submit">
+              Send sign-in code <span aria-hidden="true">→</span>
+            </button>
+          </form>
+          <form id="code-form" method="post" action="/api/admin" hidden>
+            <p id="code-help">Enter the code from your email.</p>
+            <label for="code">Email code</label>
+            <input
+              id="code"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6,10}"
+              minlength="6"
+              maxlength="10"
+              required
+              aria-describedby="code-help"
+            />
+            <button type="submit">
+              Open steward desk <span aria-hidden="true">→</span>
+            </button>
+            <button id="change-email" class="text-button" type="button">
+              Change email or request a new code
+            </button>
+          </form>
+        </div>
+        <p id="login-message" role="status" aria-live="polite"></p>
+        <button id="retry-sign-out" class="secondary" type="button" hidden>
+          Retry sign out
+        </button>
+        <details id="demo-help" hidden class="notice">
+          <summary>Local demo — no email is sent</summary>
+          <p>
+            Use <code>steward@example.test</code>, then code
+            <code>123456</code>. <code>visitor@example.test</code> demonstrates
+            denied access.
+          </p>
+        </details>
+        <noscript
+          >JavaScript is required to sign in and review applications.</noscript
+        >
+      </section>
+      <div id="workspace" class="workspace" hidden>
+        <aside
+          id="workspace-navigation"
+          class="sidebar"
+          aria-label="Workspace navigation"
+        >
+          <div class="workspace-menu-heading">
+            <h2 class="eyebrow">Workspace</h2>
+            <button
+              id="close-workspace-menu"
+              class="workspace-menu-close"
+              type="button"
+              aria-label="Close workspace menu"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <nav aria-label="Steward workspace">
+            <a id="nav-applications" href="#applications"
+              >Membership requests <span aria-hidden="true">→</span></a
+            ><a id="nav-members" href="#members"
+              >Members <span aria-hidden="true">→</span></a
+            >
+            <a id="nav-communications" href="#communications">Communications <span aria-hidden="true">→</span></a>
+            <a id="nav-messages" href="#messages">Messages <span aria-hidden="true">→</span></a>
+            <a id="nav-seeds" href="#seeds"
+              >Seeds <span aria-hidden="true">→</span></a
+            >
+            <a id="nav-contributions" href="#contributions"
+              >Contributions <span aria-hidden="true">→</span></a
+            >
+          </nav>
+          <div class="sidebar-note">
+            <span class="small-label">Steward access</span>
+            <p>
+              Private answers stay here. Public profiles are curated separately.
+            </p>
+          </div>
+          <p id="signed-in" class="help"></p>
+          <button id="sign-out" class="secondary" type="button">
+            Sign out
+          </button>
+        </aside>
+        <div class="content">
+          <div id="page-heading" class="page-heading">
+            <div>
+              <p class="eyebrow">Regen Commons / Stewardship</p>
+              <h1 id="view-title" tabindex="-1">Membership requests</h1>
+              <p id="view-description" class="muted">
+                Get to know the people and organizations joining the commons.
+              </p>
+            </div>
+          </div>
+          <section id="queue">
+            <form
+              id="filters"
+              class="filters"
+              role="search"
+              method="get"
+              action="/council"
+            >
+              <div class="search-field">
+                <label for="search">Search membership requests</label
+                ><input
+                  type="search"
+                  id="search"
+                  name="search"
+                  placeholder="Person or organization name"
+                  maxlength="100"
+                />
+              </div>
+              <div>
+                <label for="type">Applicant type</label
+                ><select id="type" name="type">
+                  <option value="">All types</option>
+                  <option value="individual">Individual</option>
+                  <option value="organization">Organization</option>
+                </select>
+              </div>
+              <div>
+                <label for="state">Review state</label
+                ><select id="state" name="state">
+                  <option value="">All states</option>
+                  <option value="pending">Pending</option>
+                  <option value="changes_requested">Changes requested</option>
+                  <option value="approved">Approved</option>
+                  <option value="declined">Declined</option>
+                  <option value="legacy_active">Legacy active</option>
+                </select>
+              </div>
+            </form>
+            <div class="list-caption">
+              <p id="queue-count" aria-live="polite" aria-atomic="true"></p>
+              <span class="help">Newest first</span>
+            </div>
+            <div id="application-list"></div>
+            <div id="pagination" class="pagination">
+              <button id="previous" class="secondary" type="button">
+                Previous</button
+              ><button id="next" class="secondary" type="button">Next</button>
+            </div>
+          </section>
+          <section id="communications" hidden aria-label="Council email"></section>
+          <section id="messages" hidden aria-label="Contact messages"></section>
+          <section id="detail" hidden aria-label="Application detail"></section>
+          <section id="members" hidden aria-label="Member profiles">
+            <div id="member-list" class="member-directory"></div>
+          </section>
+          <section
+            id="content-management"
+            hidden
+            aria-label="Content management"
+          ></section>
+          <p id="load-message" role="status" aria-live="polite"></p>
+          <button id="retry" type="button" class="secondary" hidden>
+            Try again
+          </button>
+        </div>
+      </div>
+    </main>
+    <footer>
+      Regen Commons <span aria-hidden="true">·</span> A living network, tended
+      together.
+    </footer>
+  </body>
+</html>

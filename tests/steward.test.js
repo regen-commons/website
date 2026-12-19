@@ -182,7 +182,7 @@ test("revocation takes effect with an existing session and sign-out invalidates 
   assert.equal((await read("?resource=applications", cookie)).status, 401);
 });
 
-test("API rejects cross-origin, malformed and unsupported actions; no decision writes exist", async () => {
+test("API rejects cross-origin, malformed and unsupported shortcuts and role grants", async () => {
   const cookie = sessionCookie(await signIn());
   assert.equal(
     (
@@ -378,6 +378,27 @@ test("sign-out clears already invalid sessions while preserving real provider fa
   }
 });
 
+test("the membership queue places dated requests ahead of imported unknown dates", async () => {
+  let order;
+  const db = createSupabaseProvider({
+    url: "https://synthetic.supabase.co",
+    key: "sb_publishable_synthetic",
+    request: async (url) => {
+      order = new URL(url).searchParams.get("order");
+      return new Response("[]", {
+        headers: { "content-type": "application/json", "content-range": "*/0" },
+      });
+    },
+  });
+  await db.applications("synthetic-token", {
+    search: "",
+    state: "",
+    type: "",
+    offset: 0,
+  });
+  assert.equal(order, "submitted_at.desc.nullslast,id.asc");
+});
+
 test("transient Auth responses do not clear the browser session cookie", async () => {
   for (const status of [503, 429]) {
     const db = createSupabaseProvider({
@@ -505,4 +526,55 @@ test("a failed sign-out retains the session only for a retry and never reports s
   assert.equal(retry.code, 200);
   assert.match(retry.headers["Set-Cookie"], /Max-Age=0/);
   await assert.rejects(local.authorize(token), (error) => error.status === 401);
+});
+
+test("council email requires a session, valid time and current revision", async () => {
+  const cookie = sessionCookie(await signIn());
+  const command = {
+    action: "council-mail",
+    op: "schedule",
+    id: crypto.randomUUID(),
+    revision: 0,
+    subject: "Members call",
+    body: "Join us",
+    excluded: [],
+    send_at: new Date(Date.now() + 3600000).toISOString(),
+  };
+  assert.equal((await post(command)).status, 401);
+  assert.equal((await post(command, cookie, { Origin: "https://outside.example" })).status, 403);
+  assert.equal((await post({ ...command, send_at: "yesterday" }, cookie)).status, 400);
+  const targeted = { ...command, action: "council-mail-filtered", id: crypto.randomUUID() };
+  for (const audience_filter of [undefined, null, "", "all", "invalid", ["welcomed"]])
+    assert.equal((await post({ ...targeted, audience_filter }, cookie)).status, 400);
+  assert.equal((await post({ ...targeted, audience_filter: "welcomed" }, cookie)).status, 409);
+  assert.equal((await post({ ...targeted, op: "draft", audience_filter: "profile_reviewed" }, cookie)).status, 200);
+  const drafts = await (await read("?resource=communications", cookie)).json();
+  assert.equal(drafts.items[0].audience_filter, "profile_reviewed");
+  assert.equal((await post({ ...command, subject: "Title\nCC: unexpected" }, cookie)).status, 400);
+  assert.equal((await post(command, cookie)).status, 200);
+  assert.equal((await post(command, cookie)).status, 409);
+  const result = await read("?resource=communications", cookie);
+  assert.match(result.headers.get("cache-control"), /no-store/);
+  assert.equal((await result.json()).items[0].state, "scheduled");
+  assert.equal((await post({ ...command, op: "cancel", revision: 1 }, cookie)).status, 200);
+  assert.equal((await post({ ...command, revision: 2 }, cookie)).status, 409);
+});
+
+test("a steward without mail permission keeps their dashboard session", async () => {
+  const handler = createAdminHandler({
+    provider: () => ({
+      async authorize() { return { id: "steward" }; },
+      async councilMail() { throw new AdminError(403, "mail_permission_required"); },
+    }),
+  });
+  const headers = new Map();
+  const result = await handler(
+    { method: "GET", url: "/api/admin?resource=communications",
+      headers: { cookie: "__Host-regen_steward=fixture" } },
+    { setHeader: (key, value) => headers.set(key, value),
+      status: (status) => ({ json: (body) => ({ status, body }) }) }
+  );
+  assert.equal(result.status, 403);
+  assert.equal(result.body.error, "mail_permission_required");
+  assert.equal(headers.has("Set-Cookie"), false);
 });

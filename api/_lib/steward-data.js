@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { drainNotifications } from "./intake-notifications.js";
 
 export class AdminError extends Error {
   constructor(status, code) {
@@ -10,10 +11,14 @@ export class AdminError extends Error {
 const summaryColumns =
   "id,display_name,applicant_type,submitted_at,review_state,cohort,nominator,revision,member_id";
 const memberColumns =
-  "id,name,member_type,publication_state,location,summary,website,focus_areas,contribution_areas";
+  "id,name,member_type,publication_state,membership_status,revision,updated_at,location,summary,vision,website,avatar,applied_at,focus_areas,contribution_areas";
+
+const directoryColumns = memberColumns + ",welcomed_at,profile_reviewed_at,first_contribution_at";
 
 function result({ data, error, count, status }) {
   if (error) {
+    if (/^PT(400|403|404|409|429)$/.test(error.code || ""))
+      throw new AdminError(Number(error.code.slice(2)), error.message);
     const limited = (error.status ?? status) === 429;
     throw new AdminError(
       limited ? 429 : 503,
@@ -21,6 +26,23 @@ function result({ data, error, count, status }) {
     );
   }
   return { data, count };
+}
+
+async function auditRows(db, table, columns, foreignKey, id) {
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const page = result(
+      await db
+        .from(table)
+        .select(columns)
+        .eq(foreignKey, id)
+        .order("created_at")
+        .order("id")
+        .range(offset, offset + 499),
+    ).data;
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
 }
 
 function checkAuthService(error) {
@@ -34,8 +56,14 @@ function checkAuthService(error) {
     throw new AdminError(503, "provider_unavailable");
 }
 
-// Every database call carries the user's token. No service-role key is used.
-export function createSupabaseProvider({ url, key, request = fetch }) {
+// Steward reads and claims carry the user's token. Outcome recording uses the
+// existing bounded worker capability; no service-role key is used.
+export function createSupabaseProvider({
+  url,
+  key,
+  request = fetch,
+  env = process.env,
+}) {
   if (!url || !key) throw new AdminError(503, "admin_not_configured");
   const client = (token) =>
     createClient(url, key, {
@@ -87,6 +115,9 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
       if (access !== true) throw new AdminError(403, "steward_required");
       return { id: data.user.id, email: data.user.email };
     },
+    async councilMail(token, p) {
+      return result(await client(token).rpc("council_messages", { p })).data;
+    },
     async signOut(token) {
       const response = await request(`${url}/auth/v1/logout?scope=local`, {
         method: "POST",
@@ -96,6 +127,32 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
       // Match Supabase Auth's sign-out semantics for expired/deleted sessions.
       if (!response.ok && ![401, 403, 404].includes(response.status))
         throw new AdminError(503, "sign_out_failed");
+    },
+    async messages(token, { offset = 0 } = {}) {
+      const { data, count } = result(
+        await client(token)
+          .from("contact_messages")
+          .select("id,name,subject,submitted_at,notification_state", {
+            count: "exact",
+          })
+          .order("submitted_at", { ascending: false })
+          .order("id")
+          .range(offset, offset + 24),
+      );
+      return { items: data, total: count };
+    },
+    async message(token, id) {
+      const message = result(
+        await client(token)
+          .from("contact_messages")
+          .select(
+            "id,name,email,subject,message,submitted_at,notification_state",
+          )
+          .eq("id", id)
+          .maybeSingle(),
+      ).data;
+      if (!message) throw new AdminError(404, "message_not_found");
+      return { message };
     },
     async applications(token, { search, state, type, offset }) {
       let query = client(token)
@@ -110,7 +167,7 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
       if (type) query = query.eq("applicant_type", type);
       const { data, count } = result(
         await query
-          .order("submitted_at", { ascending: false })
+          .order("submitted_at", { ascending: false, nullsFirst: false })
           .order("id")
           .range(offset, offset + 24),
       );
@@ -128,7 +185,7 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
           .maybeSingle(),
       ).data;
       if (!application) throw new AdminError(404, "application_not_found");
-      const [profile, history] = await Promise.all([
+      const [profile, matches, history] = await Promise.all([
         application.member_id
           ? db
               .from("members")
@@ -136,16 +193,22 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
               .eq("id", application.member_id)
               .maybeSingle()
           : { data: null },
-        db
-          .from("review_events")
-          .select("id,event_type,created_at,reviewed_revision,note")
-          .eq("application_id", id)
-          .order("created_at"),
+        application.member_id
+          ? { data: [] }
+          : db.rpc("application_profile_matches", { p_application_id: id }),
+        auditRows(
+          db,
+          "review_events",
+          "id,event_type,created_at,reviewed_revision,note,actor_label,from_state,to_state,resulting_revision,changes,applicant_message",
+          "application_id",
+          id,
+        ),
       ]);
       return {
         application,
         profile: result(profile).data,
-        history: result(history).data,
+        matches: result(matches).data,
+        history,
       };
     },
     async members(token) {
@@ -163,7 +226,7 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
       }
       const [members, affiliations, contributions, contributionMembers] =
         await Promise.all([
-          all("members", memberColumns, "id"),
+          all("members", directoryColumns, "id"),
           all(
             "affiliations",
             "member_id,organization_id",
@@ -179,6 +242,173 @@ export function createSupabaseProvider({ url, key, request = fetch }) {
           ),
         ]);
       return { members, affiliations, contributions, contributionMembers };
+    },
+    async member(token, id) {
+      const db = client(token);
+      // One PostgREST statement pairs editable affiliations with this revision.
+      // The separately loaded member directory is only a list of choices.
+      const record = result(
+        await db
+          .from("members")
+          .select(
+            directoryColumns +
+              ",affiliations!affiliations_member_id_fkey(organization_id,organization:members!affiliations_organization_id_fkey(id,name))",
+          )
+          .eq("id", id)
+          .maybeSingle(),
+      ).data;
+      if (!record) throw new AdminError(404, "member_not_found");
+      const { affiliations = [], ...member } = record;
+      const history = await auditRows(
+        db,
+        "member_events",
+        "id,event_type,revision,reason,changes,created_at,actor_label",
+        "member_id",
+        id,
+      );
+      return {
+        member,
+        history,
+        organizations: affiliations.map((a) => a.organization),
+      };
+    },
+    async membershipCommand(token, requestId, command) {
+      const rpc = command.action === "set-onboarding" ? "set_member_onboarding" : "membership_command";
+      const saved = result(
+        await client(token).rpc(rpc, {
+          p_request_id: requestId,
+          p_command: command,
+        }),
+      ).data;
+      if (saved.notification_id) {
+        try {
+          // The review and outbox already committed. A repeated command can
+          // recover an unclaimed job, but cannot retry an attempted email.
+          await this.retryNotification(token, {
+            application_id: saved.id,
+            job_id: saved.notification_id,
+            attempts: 0,
+          });
+        } catch {
+          // Delivery status is queried separately. A failed/uncertain send
+          // must not make the saved decision look like a rejected mutation.
+        }
+      }
+      return saved;
+    },
+    async notifications(token, applicationId) {
+      return {
+        notifications: result(
+          await client(token).rpc("application_notifications", {
+            p_application_id: applicationId,
+          }),
+        ).data,
+      };
+    },
+    async retryNotification(token, body) {
+      if (!env.SUPABASE_INTAKE_SECRET)
+        throw new AdminError(503, "email_retry_not_configured");
+      const db = client(token);
+      // The user's current session claims exactly one eligible email. It cannot
+      // supply a recipient, reset attempts, change channels or create a new job.
+      const job = result(
+        await db.rpc("retry_notification", {
+          p_application_id: body.application_id,
+          p_job_id: body.job_id,
+          p_attempts: body.attempts,
+        }),
+      ).data;
+      await drainNotifications({
+        request,
+        env,
+        claim: async () => [job],
+        finish: (job, status, outcome) =>
+          // Recording an already-performed send is server work. It must survive
+          // session expiry/revocation, and cannot accept browser-authored results.
+          client()
+            .rpc("notification_result", {
+              p_secret: env.SUPABASE_INTAKE_SECRET,
+              p_job_id: job.id,
+              p_lease: job.lease_id,
+              p_status: status,
+              p_provider_message_id: outcome.provider_message_id,
+              p_failure_code: outcome.failure_code,
+            })
+            .then(result),
+      });
+      return this.notifications(token, body.application_id);
+    },
+    async content(
+      token,
+      resource,
+      { search = "", state = "", offset = 0 } = {},
+    ) {
+      let query = client(token).from(resource).select("*", { count: "exact" });
+      if (search)
+        query = query.ilike(
+          resource === "seeds" ? "text" : "title",
+          `%${search.replace(/[\\%_]/g, "\\$&")}%`,
+        );
+      if (state) query = query.eq("publication_state", state);
+      const { data, count } = result(
+        await query
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(offset, offset + 24),
+      );
+      return { items: data, total: count, offset };
+    },
+    async contentDetail(token, resource, id) {
+      const db = client(token);
+      const item = result(
+        await db.from(resource).select("*").eq("id", id).maybeSingle(),
+      ).data;
+      if (!item) throw new AdminError(404, "content_not_found");
+      const history = [];
+      for (let offset = 0; ; offset += 500) {
+        const page = result(
+          await db
+            .from("content_events")
+            .select("id,action,revision,reason,created_at,actor_id,actor_label")
+            .eq(resource === "seeds" ? "seed_id" : "contribution_id", id)
+            .order("created_at")
+            .order("id")
+            .range(offset, offset + 499),
+        ).data;
+        history.push(...page);
+        if (page.length < 500) break;
+      }
+      const contributors =
+        resource === "contributions"
+          ? result(
+              await db
+                .from("contribution_members")
+                .select("member_id")
+                .eq("contribution_id", id),
+            ).data.map((r) => r.member_id)
+          : [];
+      return { item, history, contributor_ids: contributors };
+    },
+    async moderate(token, body) {
+      return result(
+        await client(token).rpc("moderate_content", {
+          p_resource: body.resource,
+          p_id: body.id,
+          p_revision: body.revision,
+          p_state: body.state,
+          p_reason: body.reason,
+        }),
+      ).data;
+    },
+    async saveContribution(token, body) {
+      return result(
+        await client(token).rpc("save_contribution", {
+          p_id: body.id || null,
+          p_revision: body.revision || null,
+          p_payload: body.payload,
+          p_request_id: body.request_id,
+        }),
+      ).data;
     },
   };
 }

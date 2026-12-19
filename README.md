@@ -1,9 +1,12 @@
 # Regen Commons website
 
-Five public HTML pages and a separate `/admin` steward dashboard, with Vercel
-functions for data access. Public intake, the commons library, and shared visions
-still use Notion. The read-only steward pilot uses Supabase PostgreSQL and Auth.
-Optional public-intake notifications use Resend and the separate Telegram agent.
+Public HTML pages and a separate `/council` steward dashboard, with Vercel
+functions for data access. This branch uses Supabase PostgreSQL and Auth for
+public reads/intake and the steward desk, including Seeds and Contributions
+management. Optional intake notices use Resend and the separate Telegram agent.
+The hosted schema and historical import are complete; runtime configuration and
+production cutover are pending. See
+[content management and migration gates](docs/content-management.md).
 
 ## Start locally
 
@@ -47,8 +50,9 @@ checks; provider delivery needs a separately configured integration environment.
 | Narrative onboarding and seed entry | `learn.html` |
 | Member graph and contributions library | `map.html` |
 | Seed planting experience | `seeds.html` |
-| Six-step membership application | `join.html` |
-| Steward login, applications, and member review | `admin.html`, `admin/`, `api/admin.js` |
+| Six-step individual membership application | `join.html` |
+| Membership agreement, contribution protocol and onboarding guide | `membership.html` |
+| Steward login, applications, and member review | `council.html`, `admin/`, `api/admin.js` |
 | Shared interactions and styling | `script.js`, `style.css` |
 | Canvas animations | `canvas.js`, `logo-canvas.js` |
 | Server handlers and provider helpers | `api/`, `api/_lib/` |
@@ -63,7 +67,7 @@ implementation. Use the fixture environment for this task, make a bounded
 change, and report check/test/smoke results plus any browser or live-service gaps.
 ```
 
-- [Agent guide](AGENTS.md) and [site-development skill](skills/site-development/SKILL.md)
+- [Agent guide](AGENTS.md) and [site-development skill](.agents/skills/site-development/SKILL.md)
 - [Architecture and integration contracts](docs/integrations.md)
 - [Initial assessment](docs/assessment-2026-10-29.md)
 - [Prioritized initial work](docs/work-plan.md)
@@ -76,8 +80,14 @@ then merge. Confirm branch protection, deployment linkage, account ownership,
 and environment separation in the actual services before relying on them. The
 handover describes these settings; they have not been verified in this bootstrap.
 
-Production readers publish only rows whose `Status` is exactly `Active`.
-Applications start `Pending`; new seeds start `Active`. Public members exclude
-contact and private review fields. The implementation owns exact Notion property
+Supabase readers publish only records whose publication state is `published`;
+the public API retains the compatible `Active` status label. Membership requests
+start private and pending. New Seeds and Contributions publish immediately.
+Public members exclude contact and private review fields. The implementation owns exact Notion property
 names; [integration notes](docs/integrations.md) explain the known discrepancies
 in the inherited handover. Keep credentials and real application data out of Git.
+
+Contact messages from About are saved privately in Supabase and reviewed under
+Messages in `/council`. Telegram receives a short alert and a dashboard link. See
+[contact setup and verification](docs/contact-messages.md) for the migration,
+delivery states and release sequence.

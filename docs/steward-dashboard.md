@@ -1,6 +1,11 @@
 # Steward dashboard pilot
 
-The first `/admin` slice supports email-code sign-in, explicitly authorized
+This records the original read-only slice and hosted sign-in evidence. The
+[content management guide](content-management.md) covers the new Seeds and
+Contributions actions and Supabase-only public adapters. Their hosted migration
+and cutover have not yet been applied.
+
+The `/council` dashboard supports email-code sign-in, explicitly authorized
 steward reads, application search and filters, private application detail, a
 curated profile preview, and a member view with affiliations and contributions.
 It is read-only. It does not accept applications, publish profiles, grant roles,
@@ -9,9 +14,16 @@ or replace the public site's Notion readers and intake.
 ## Run the local demo
 
 Use Node 22, `npm ci`, and `npm run dev`. Open
-[the steward desk](http://127.0.0.1:3501/admin). If another session owns port 3501,
+[the steward desk](http://127.0.0.1:3501/council). If another session owns port 3501,
 use `PORT=3503 npm run dev` and open the same path on port 3503. Do not replace
 another session's server. The implementation session uses port 3503.
+
+The canonical dashboard path is `/council`. `/admin` and `/admin.html` redirect
+there permanently, preserving existing bookmarks. Browser assets remain under
+`admin/`, and the authenticated API remains `/api/admin`. The route change does
+not change steward authorization or the configured `ADMIN_ORIGIN`, which is an
+origin without a path. Hosted routing was verified on 11 November 2026; see the
+[production record](steward-verification.md#production-release).
 
 1. Enter `steward@example.test` and request a code.
 2. Enter `123456`. This is a synthetic fixture code; no email is sent.
@@ -130,9 +142,10 @@ The email provider currently uses eight-digit OTPs with a 3,600-second expiry.
 Public signup is enabled at the project level; the dashboard's own requests use
 `shouldCreateUser: false`, and database access independently requires an active
 steward role and session. Project-wide signup-policy changes require a separate
-decision. The published website currently returns 404 for `/admin`; a disposable,
-loopback-only Auth probe can exercise the actual handler and hosted Supabase
-without changing the default fixture server or deploying the site.
+decision. The 29 October pilot used a disposable, loopback-only Auth probe while
+the published website returned 404 for `/admin`. On 11 November, the council
+route release went live: `/council` returns 200 and `/admin` redirects there.
+The default fixture server remains isolated from hosted Supabase.
 
 Before a separately authorized hosted pilot:
 
@@ -183,3 +196,57 @@ authority, which fields may become public, source ownership/consent, repeated
 application handling, and notification recipients. Seeds, intake idempotency,
 transactional decision writes, import reconciliation, attachment transfer,
 public cache invalidation, and export/restore rehearsal remain migration work.
+
+## Council communications
+
+Open `/council#communications` and choose **Write email**. Review the current
+names and clear any individual exclusions. The count can change. When the
+worker first claims a due email it selects individual applications with
+`approved` or `legacy_active` review state, including approvals without a linked
+profile. A linked individual may be unconfirmed or active. Paused and ended
+profiles, organizations, recorded opt-outs and known bounces are excluded.
+Each normalized email address gets one envelope. These rules apply only to
+council invitations and do not change membership standing.
+
+In **Write email**, choose **All eligible members**, **Any incomplete step**,
+**Needs welcome**, **Needs profile review** or **Awaiting first contribution**.
+Targeted follow-ups require a linked checklist. An address shared by different
+eligible profiles stays out of targeted mail. Expand the count to exclude
+individuals. Exclusions persist when you change filters.
+
+Drafts and schedules keep the filter. Preview shows who matches now. The
+worker checks eligibility, progress and exclusions again when sending starts,
+then keeps that recipient list for retries. Nobody receives an email if the
+filtered list becomes empty. An invitation never changes onboarding progress.
+
+Save a draft, send a test to your verified sign-in address, then preview the
+plain text and check both local time and UTC. A test leaves edits unsaved.
+Schedule from the preview. Edit or cancel before dispatch starts. Each sender
+sees their own history. Refresh to see progress. Accepted means Resend returned
+an ID. Delivered and bounced counts come from signed webhooks.
+
+### Enable sending
+
+1. After review, apply the council mail migration through the website's normal
+   release process. An administrator grants `can_send_mail` only on the intended
+   active row in `private.steward_roles`. Removing permission stops future claims.
+2. Configure the existing Supabase URL, publishable key, intake secret, Resend
+   key, sender, monitored reply address and [delivery webhook](resend-delivery-webhooks.md).
+   Set a separate random `COUNCIL_CRON_SECRET` in production. Keep it out of URLs,
+   browser code and job logs.
+3. Use a trusted scheduler with a protected secret store to POST every minute
+   to `https://regencommons.com/api/council-dispatch` with an Authorization Bearer
+   header using that secret. No request body is needed. Only use the canonical
+   production host. Confirm a 200 and a recent tick before scheduling.
+   After five minutes without a tick the dashboard only allows drafts and cancellation.
+4. Verify a test email and webhook with the authorized sender before inviting
+   members. Process unsubscribe replies before sending another invitation.
+   An administrator records the trimmed, lowercase address in
+   `private.mail_opt_out(email)`. This step is manual. Do not import the list
+   into another service or include addresses in logs.
+5. Stop any alternate send of the same invitation before scheduling it here.
+   The worker sends up to 100 separate envelopes per tick. It retries an
+   unconfirmed batch with the same Resend key after two minutes, up to three
+   attempts. An empty audience, revoked sender or delay over an hour stops
+   dispatch. Check Resend before replacing a failed send, since a response
+   may have been lost or earlier batches may already have gone out.

@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
+import { pages, resolvePublicFile } from "../scripts/lib/site-files.js";
 
 // Prove inherited integration configuration cannot turn local tests into live writes.
 process.env.NOTION_TOKEN = "must-be-replaced";
@@ -14,6 +15,7 @@ process.env.RESEND_API_KEY = "must-be-removed";
 process.env.SUPABASE_URL = "https://must-not-be-called.example.test";
 process.env.SUPABASE_PUBLISHABLE_KEY = "must-be-removed";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "must-be-removed";
+process.env.SUPABASE_INTAKE_SECRET = "must-be-removed";
 const { createLocalServer } = await import("../scripts/lib/local-server.js");
 const server = createLocalServer();
 server.listen(0, "127.0.0.1");
@@ -29,11 +31,32 @@ const post = (path, body) => request(path, {
 });
 
 test("fixture mode replaces credentials and reports its limits", async () => {
-  assert.equal(process.env.NOTION_TOKEN, "local-fixture-token");
-  for (const key of ["NOTIFY_URL", "NOTIFY_WEBHOOK_SECRET", "RESEND_API_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY"]) assert.equal(process.env[key], undefined);
+  assert.equal(process.env.NOTION_TOKEN, undefined);
+  for (const key of ["NOTIFY_URL", "NOTIFY_WEBHOOK_SECRET", "RESEND_API_KEY", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_INTAKE_SECRET"]) assert.equal(process.env[key], undefined);
   assert.deepEqual(await (await request("/__dev/health")).json(), {
     ok: true, mode: "fixture", persistence: "memory", externalWrites: false,
   });
+});
+
+test("public links avoid retired hosts and point to existing sections", async () => {
+  const markup = new Map();
+  for (const file of pages) {
+    const source = await readFile(new URL("../" + file, import.meta.url), "utf8");
+    markup.set(file, source.replace(/<!--[\s\S]*?-->/g, ""));
+  }
+  for (const [file, html] of markup) {
+    for (const [, href] of html.matchAll(/<a\b[^>]*?\bhref=["']([^"']+)["']/gi)) {
+      const url = new URL(href, "https://regencommons.com/" + file);
+      assert.doesNotMatch(url.hostname, /(^|\.)(notion\.(so|site|com)|portal\.opencivics\.co)$/i, file);
+      if (url.origin !== "https://regencommons.com" || !url.hash) continue;
+      const target = resolvePublicFile(url.pathname);
+      const id = decodeURIComponent(url.hash.slice(1));
+      // These hashes switch panels and views through JavaScript.
+      if (target === "learn.html" && id === "plant") continue;
+      if (target === "council.html" && markup.get(target).includes('id="nav-' + id + '"')) continue;
+      assert.ok(markup.get(target)?.includes('id="' + id + '"'), file + " links to a missing section: " + href);
+    }
+  }
 });
 
 test("the launcher reports an occupied port and preserves the existing server", async () => {
@@ -48,7 +71,7 @@ test("the launcher reports an occupied port and preserves the existing server", 
 });
 
 test("public pages and clean routes work; private files and foreign origins do not", async () => {
-  for (const path of ["/", "/learn", "/map.html", "/seeds/", "/join?step=1"]) {
+  for (const path of ["/", "/learn", "/map.html", "/seeds/", "/join?step=1", "/claims-engine"]) {
     const response = await request(path);
     assert.equal(response.status, 200, path);
     assert.match(await response.text(), /Local demo · synthetic data/);
@@ -72,6 +95,25 @@ test("self-hosted font files retain their binary content and font MIME type", as
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "font/woff2");
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(new URL(`..${path}`, import.meta.url)));
+});
+
+test("the council dashboard loads directly and legacy admin links redirect without breaking assets", async () => {
+  for (const path of ["/council", "/council/", "/council.html"]) {
+    const response = await request(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.match(html, /action="\/council"/);
+    assert.match(html, /Local demo · synthetic data · no email is sent/);
+    assert.doesNotMatch(html, /id="demo-help" hidden/);
+  }
+  for (const path of ["/admin", "/admin/", "/admin.html"]) {
+    const response = await request(`${path}?search=River`, { redirect: "manual" });
+    assert.equal(response.status, 308, path);
+    assert.equal(response.headers.get("location"), "/council?search=River");
+  }
+  for (const path of ["/admin/app.js", "/admin/style.css", "/admin/theme.js"]) {
+    assert.equal((await request(path, { redirect: "manual" })).status, 200, path);
+  }
 });
 
 test("actual read handlers exclude pending members and private fields, and resolve contributors", async () => {
@@ -107,6 +149,19 @@ test("seed validation and honeypot run in the actual handler; accepted seeds are
   assert.ok(!seeds.some((seed) => seed.text === "Bot seed"));
 });
 
+test("membership references open the matching sections on the public site", async () => {
+  const join = await (await request("/join")).text();
+  const docs = await (await request("/membership")).text();
+  assert.doesNotMatch(join, /notion\.so|portal\.opencivics|value="organization"|name="telegram"/);
+  const references = [...join.matchAll(/<a href="\/membership#([\w-]+)"[^>]*>/g)];
+  assert.deepEqual(references.map(([, id]) => id).sort(), ["agreement", "capital", "onboarding", "protocol"]);
+  for (const [anchor, id] of references) {
+    assert.match(anchor, /target="_blank"/);
+    assert.match(anchor, /rel="noopener"/);
+    assert.ok(docs.includes(`id="${id}"`));
+  }
+});
+
 test("application validation, pending publication gate, and rate limiting use actual handlers", async () => {
   assert.equal((await post("/api/apply", {})).status, 400);
   assert.equal((await post("/api/apply", { "full-name": "Demo", email: "invalid" })).status, 400);
@@ -114,6 +169,8 @@ test("application validation, pending publication gate, and rate limiting use ac
   assert.deepEqual(await (await post("/api/apply", body)).json(), { ok: true });
   const { members } = await (await request("/api/members")).json();
   assert.ok(!members.some((member) => member.name === body["full-name"]));
+  assert.equal((await post("/api/apply", body)).status, 200);
+  assert.equal((await post("/api/apply", body)).status, 200);
   assert.equal((await post("/api/apply", body)).status, 429);
 });
 
