@@ -17,8 +17,8 @@ Tier: <critical | sensitive | routine> (`.agents/merge-policy.json`)
 The checks that ran, with their commands and results. Routine: a targeted
 check plus the required CI checks. Sensitive: also a fresh agent's adversarial
 review naming the head SHA. Critical: the full gate (CI `check` and `database`,
-rendered proof for UI) and that review, then afo's go before merging, because
-a merge into `main` is the production release. Label UI proof with browser,
+rendered proof for UI) and that review, then afo's go before merging. Label UI
+proof with browser,
 viewport (375 and 1280 wide) and color scheme, as rendered local fixtures.
 
 ## Not verified

@@ -10,7 +10,7 @@ A review, planning question or readiness check is read-only. A commit request st
 `AGENTS.md` § Workflow and § Rules and their enforcers, then the scoped guide for the surface: `admin/AGENTS.md`, `api/AGENTS.md`, `supabase/AGENTS.md`. `docs/development.md` owns the commands, the fixture server and the dev machine.
 
 ### Base
-The live PR base when one exists, otherwise `origin/main`. Fetch it before publication. Use read-only queries or available refs for checks only. `main` is both the integration branch and production: every merge into it deploys the site and its API through Vercel. `develop` is stale since 30 October; never use it as a base.
+The live PR base when one exists, otherwise `origin/develop`. Fetch it before publication. Use read-only queries or available refs for checks only. `develop` is the integration branch. `main` is production: every merge into it deploys the site and its API through Vercel, and afo releases by promoting `develop` into it.
 
 ### Command rules
 - Run everything from the repository root with npm scripts (`npm run check`, `npm test`, `npm run smoke`, `npm run dev`). Use npm and `package-lock.json` for dependencies; `bun run dev` is only an alternative launcher.
@@ -30,7 +30,7 @@ none. Choose tiers by hand from **Tiers**, then add every row of **Conditional c
 | push | ready-for-CI gate on the committed tree before a push | `npm run check && npm test && npm run smoke` |
 | readiness | explicit production-readiness review; non-mutating full local gate | the push tier, plus CI's `database` job green at the head SHA, plus rendered proof for UI changes |
 | full | explicit full local gate | the readiness tier |
-| release | release gate | none: a merge into `main` is the production release. Critical changes wait for afo's go before merging (**Criticality**) |
+| release | release gate | none: promoting `develop` into `main` is the production release, and it is afo's step. Critical changes also wait for afo's go before they merge into `develop` (**Criticality**) |
 
 ### Conditional checks
 - Handler, provider adapter or fixture → `node --test tests/<surface>.test.js` for the owning suite, and `npm run smoke`.
@@ -39,12 +39,12 @@ none. Choose tiers by hand from **Tiers**, then add every row of **Conditional c
 - Page, `script.js`, `style.css` or `admin/**` → rendered proof per **Rendered proof**.
 - A new public file → add it to `scripts/lib/site-files.js` and regenerate `.vercelignore` (`docs/development.md` § Production deploys).
 - A lint count that went down → `npm run lint:shrink` to lock it in; never raise the baseline to pass.
-- Agent guidance, skills or `.agents/**` → `dev agents doctor regen-commons-site` (reads `origin/main`) or `node ~/Code/dev-surfaces/agents/kit/doctor/agents-doctor.mjs <worktree>`, plus CI `agents-doctor / Agents doctor`.
+- Agent guidance, skills or `.agents/**` → `dev agents doctor regen-commons-site` (reads `origin/develop`) or `node ~/Code/dev-surfaces/agents/kit/doctor/agents-doctor.mjs <worktree>`, plus CI `agents-doctor / Agents doctor`.
 - A production claim → afo's deployed evidence; never inferred from fixture tests.
 
 ### Criticality
 `.agents/merge-policy.json` owns the tiers and their paths.
-- Critical: the API handlers, intake and steward data modules and the root contracts, `supabase/migrations/**`, `supabase/tests/**`, `vercel.json`, `package.json`, `package-lock.json`, `.nvmrc`, `.github/workflows/**`, `.agents/merge-policy.json`, `.github/CODEOWNERS`. Merge on the full gate plus a fresh agent's adversarial review naming the head SHA, then wait for afo's go, because the merge is the production release.
+- Critical: the API handlers, intake and steward data modules and the root contracts, `supabase/migrations/**`, `supabase/tests/**`, `vercel.json`, `package.json`, `package-lock.json`, `.nvmrc`, `.github/workflows/**`, `.agents/merge-policy.json`, `.github/CODEOWNERS`. Merge on the full gate plus a fresh agent's adversarial review naming the head SHA, then wait for afo's go.
 - Sensitive: `admin/**`, `council.html`, the intake pages and form scripts, the notification modules, email templates, the fixture server and providers, `tests/**`, `scripts/check.js`, `scripts/smoke.js`, the Notion import and sync scripts, `.gitignore`, the PR template, and agent guidance (`AGENTS.md`, `**/AGENTS.md`, `CLAUDE.md`, `.claude/**`, `.agents/adapter.md`, `.agents/policy.json`, `.agents/skills/**`). Merge on the required checks plus that review.
 - Routine: everything else. Merge on the required checks and a targeted check.
 
@@ -230,7 +230,7 @@ none.
 ## ship
 
 ### Branch check
-none; branches are short names or `<agent>/<slug>`, cut from `origin/main` after a fetch.
+none; branches are short names or `<agent>/<slug>`, cut from `origin/develop` after a fetch.
 
 ### Protected branches
 `main` and `develop` (ruleset "Protect main and develop": pull requests only, required checks, resolved review threads).
@@ -251,10 +251,10 @@ none locally; CI is the gate.
 `.github/pull_request_template.md` (Why, Measured, Verification, Not verified). Verification names the merge tier from `.agents/merge-policy.json` and the proof that tier needs. The repository is public: no real applicant data, contact details or private captures in a PR.
 
 ### Merge
-`.agents/merge-policy.json`: merge commits only, auto-merge off. An agent merges routine and sensitive changes itself once their proof holds (afo's standing decision of 21 November 2026, which is the authorization the ship skill asks for); a critical change waits for afo's go in the session. Merge by hand on the reviewed head with `gh pr merge <n> --repo regen-commons/website --merge --match-head-commit <sha>`, never squash or rebase, even where GitHub still allows them.
+`.agents/merge-policy.json`: merge commits only, auto-merge off. An agent merges routine and sensitive changes into `develop` itself once their proof holds (afo's decision of 18 December 2026, which is the authorization the ship skill asks for); a critical change waits for afo's go in the session. A merge into `main` is the production release and happens only when afo asks for it. Merge by hand on the reviewed head with `gh pr merge <n> --repo regen-commons/website --merge --match-head-commit <sha>`, never squash or rebase, even where GitHub still allows them.
 
 ### After merge
-Vercel deploys `main` to production. afo checks the deployment; agents send no request to the live site.
+A merge into `develop` deploys nothing to production. When afo promotes `develop` into `main`, Vercel deploys it; afo checks the deployment, and agents send no request to the live site.
 
 ### Report line
 The PR URL with its state read from GitHub.

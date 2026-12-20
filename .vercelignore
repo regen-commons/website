@@ -50,6 +50,7 @@
 !/constitution.html
 !/contact-contract.js
 !/contact-form.js
+!/contact-submit.js
 !/council.html
 !/data-state.js
 !/design-tokens.css
@@ -67,6 +68,9 @@
 !/membership.html
 !/package-lock.json
 !/package.json
+!/podcast-contract.js
+!/podcast-form.js
+!/podcast.html
 !/robots.txt
 !/script.js
 !/seed-form.js
