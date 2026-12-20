@@ -23,7 +23,7 @@
   <link rel="preload" href="/assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/fonts.css" />
   <link rel="stylesheet" href="/style.css" />
-  <script>(function(){try{var t=localStorage.getItem('rc-theme')||'dark';document.documentElement.setAttribute('data-theme',t)}catch(_){}})()</script>
+  <script>(function(){try{const t=localStorage.getItem('rc-theme')||'dark';document.documentElement.setAttribute('data-theme',t)}catch{}})()</script>
   <style>
     .podcast-page {
       position: relative;
@@ -284,7 +284,7 @@
         <div class="podcast-trap" aria-hidden="true"><label for="podcast-website">Leave this blank</label><input id="podcast-website" name="website_confirm" tabindex="-1" autocomplete="off" /></div>
         <p id="podcast-privacy" class="join-hint">Only the steward council can read this, and we&rsquo;ll reply by email.</p>
         <div class="form-actions">
-          <button type="submit" class="btn"><span class="btn-label">Send message</span> &rarr;</button>
+          <button type="submit" class="btn" disabled><span class="btn-label">Send message</span> &rarr;</button>
         </div>
         <p id="podcast-status" role="status" aria-live="polite"></p>
         <noscript><p>This form needs JavaScript. You can also write to us on the <a href="https://hub.regencoordination.xyz/t/about-the-regen-commons-category/365" target="_blank" rel="noopener" aria-label="Regen Commons forum (opens in a new tab)">Regen Commons forum</a>.</p></noscript>

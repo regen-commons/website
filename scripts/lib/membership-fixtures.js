@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AdminError } from "../../api/_lib/steward-data.js";
-import { reviewTransitions } from "../../api/_lib/membership-contract.js";
+import { onboardingSteps, profileDraft, reviewTransitions } from "../../api/_lib/membership-contract.js";
 
 // Synthetic-only state for the same commands enforced by PostgreSQL in production.
 export function membershipFixtures({
@@ -14,20 +14,100 @@ export function membershipFixtures({
   const requests = new Map(),
     reviewEvents = [],
     memberEvents = [];
+  const onboardingDates = (member = {}) =>
+    Object.fromEntries(onboardingSteps.map((key) => [key + "_at", member[key + "_at"] ?? null]));
   for (const m of members)
     Object.assign(m, {
+      ...onboardingDates(m),
       membership_status: "unconfirmed",
       revision: 1,
       vision: "",
       avatar: null,
       updated_at: new Date(now()).toISOString(),
     });
+  function completeStep(member, field, actorId, sourceId, reason) {
+    if (member[field] || memberEvents.some((event) =>
+      event.member_id === member.id && event.event_type === "onboarding_changed" &&
+      event.changes.before[field] && event.changes.after[field] === null
+    )) return;
+    const before = onboardingDates(member);
+    member[field] = member.updated_at = new Date(now()).toISOString();
+    if (field !== "profile_reviewed_at") member.revision++;
+    memberEvents.push({
+      id: randomUUID(),
+      member_id: member.id,
+      actor_id: actorId,
+      actor_label: "Automatic",
+      created_at: member.updated_at,
+      event_type: "onboarding_changed",
+      revision: member.revision,
+      reason,
+      changes: { before, after: onboardingDates(member), source: field, source_id: sourceId },
+    });
+  }
+  function creditContribution(contribution, memberId, actorId) {
+    if (contribution.publication_state !== "published") return;
+    const member = members.find((m) => m.id === memberId);
+    completeStep(member, "first_contribution_at", actorId, contribution.id,
+      "First contribution credited in the published library.");
+  }
+  function recordEmailDelivery({ id, outcome, at }) {
+    const job = notifications.find((j) => j.provider_message_id === id);
+    if (!job || !id) return;
+    const difference = Date.parse(at) - Date.parse(job.delivery_occurred_at);
+    if (difference < 0 || (difference === 0 && (outcome !== "bounced" || job.delivery_outcome === "bounced"))) return;
+    job.delivery_outcome = outcome;
+    job.delivery_occurred_at = at;
+    if (outcome !== "delivered" || job.channel !== "decision" ||
+        job.status !== "sent" || job.decision_state !== "approved") return;
+    const application = applications.find((a) => a.id === job.application_id);
+    const decision = reviewEvents.find((event) => event.id === job.review_event_id);
+    if (!application?.member_id || application.review_state !== "approved" ||
+        application.revision !== decision?.resulting_revision || job.recipient !== application.email) return;
+    const member = members.find((m) => m.id === application.member_id);
+    completeStep(member, "welcomed_at", decision.actor_id, decision.id, "Approval email delivered.");
+  }
+  function profileMatches(application) {
+    if (application.member_id) return [];
+    const nameKey = (value) => value.trim().toLowerCase().replace(/\s+/g, " ");
+    const siteKey = (value) => (typeof value === "string" ? value : "")
+      .trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").replace(/\/+$/, "");
+    const email = application.email?.trim().toLowerCase();
+    const site = siteKey(application.original_answers.website);
+    const sameEmail = (a) => email && a.email?.trim().toLowerCase() === email;
+    const matches = [];
+    function add(kind, id, name, website, emailMatch) {
+      const reasons = [];
+      if (nameKey(application.display_name) === nameKey(name)) reasons.push("name");
+      if (site && siteKey(website) === site) reasons.push("website");
+      if (emailMatch) reasons.push("email");
+      if (reasons.length) matches.push({ kind, id, name, reasons });
+    }
+    for (const m of members)
+      if (m.member_type === application.applicant_type)
+        add("profile", m.id, m.name, m.website,
+          applications.some((a) => a.member_id === m.id && sameEmail(a)));
+    for (const a of applications)
+      if (a.id !== application.id && a.applicant_type === application.applicant_type &&
+        !a.member_id && a.review_state !== "declined")
+        add("application", a.id, a.display_name, null, sameEmail(a));
+    return matches;
+  }
+  function checkMatches(application, command) {
+    const ids = profileMatches(application)
+      .filter((m) => m.kind === "profile").map((m) => m.id).sort();
+    if (JSON.stringify(ids) !== JSON.stringify(command.reviewed_profile_ids || []))
+      throw new AdminError(409, "profile_review_required");
+  }
   const requireRevision = (item, revision, code) => {
     if (!item) throw new AdminError(404, code);
     if (item.revision !== revision)
       throw new AdminError(409, "revision_conflict");
   };
   return {
+    profileMatches,
+    creditContribution,
+    recordEmailDelivery,
     membershipReviewHistory(id) {
       return structuredClone(
         reviewEvents.filter((e) => e.application_id === id),
@@ -58,7 +138,7 @@ export function membershipFixtures({
         return structuredClone(prior.result);
       }
       const { action, reason } = command;
-      let item, result, notificationId;
+      let item, notificationId, onboardingEvent;
       const stamp = () => ({
         id: randomUUID(),
         actor_id: actor.id,
@@ -87,6 +167,7 @@ export function membershipFixtures({
         if (action === "review-application") {
           if (!reviewTransitions[item.review_state]?.includes(command.state))
             throw new AdminError(409, "invalid_review_transition");
+          if (command.state === "approved" && !item.member_id) checkMatches(item, command);
           const before = item.review_state,
             revision = item.revision++;
           item.review_state = command.state;
@@ -102,6 +183,35 @@ export function membershipFixtures({
             note: reason,
             applicant_message: command.applicant_message ?? null,
           };
+          if (command.state === "approved" && !item.member_id) {
+            const draft = {
+              ...profileDraft(item),
+              ...onboardingDates(),
+              id: randomUUID(),
+              summary: "",
+              vision: "",
+              avatar: null,
+              focus_areas: [],
+              membership_status: "unconfirmed",
+              publication_state: "draft",
+              revision: 1,
+              updated_at: event.created_at,
+            };
+            members.push(draft);
+            item.member_id = draft.id;
+            event.changes = { before: null, after: draft.id };
+            memberEvents.push({
+              ...stamp(),
+              member_id: draft.id,
+              event_type: "profile_created",
+              revision: 1,
+              reason,
+              changes: {
+                before: null,
+                after: { profile: structuredClone(draft), organization_ids: [] },
+              },
+            });
+          }
           reviewEvents.push(event);
           for (const job of notifications)
             if (
@@ -144,6 +254,30 @@ export function membershipFixtures({
             throw new AdminError(400, "profile_type_mismatch");
           recordLink(item, command.member_id);
         }
+      } else if (action === "set-onboarding") {
+        item = members.find((m) => m.id === command.id);
+        requireRevision(item, command.revision, "member_not_found");
+        const before = onboardingDates(item);
+        const event = stamp();
+        for (const step of onboardingSteps) {
+          const key = step + "_at";
+          item[key] = command[step] ? before[key] || event.created_at : null;
+        }
+        const after = onboardingDates(item);
+        if (JSON.stringify(before) === JSON.stringify(after))
+          throw new AdminError(400, "onboarding_unchanged");
+        item.updated_at = event.created_at;
+        item.revision++;
+        onboardingEvent = {
+          id: event.id,
+          actor_label: actor.email,
+          created_at: event.created_at,
+          event_type: "onboarding_changed",
+          revision: item.revision,
+          reason: "Updated the onboarding checklist.",
+          changes: { before, after },
+        };
+        memberEvents.push({ ...onboardingEvent, member_id: item.id, actor_id: actor.id });
       } else if (action === "save-profile") {
         const { organization_ids, ...fields } = command.payload;
         if (
@@ -169,6 +303,7 @@ export function membershipFixtures({
             throw new AdminError(409, "revision_conflict");
           if (application.applicant_type !== fields.member_type)
             throw new AdminError(400, "profile_type_mismatch");
+          checkMatches(application, command);
         }
         item = members.find((m) => m.id === command.id);
         if (command.id) {
@@ -187,6 +322,7 @@ export function membershipFixtures({
         const isNew = !item;
         if (!item) {
           item = {
+            ...onboardingDates(),
             id: randomUUID(),
             membership_status: "unconfirmed",
             publication_state: "draft",
@@ -243,8 +379,11 @@ export function membershipFixtures({
           reason,
           changes: { before, after: command.state },
         });
+        if (key === "publication_state" && before !== "published" && command.state === "published")
+          completeStep(item, "profile_reviewed_at", actor.id, memberEvents.at(-1).id, "Member profile published.");
       }
-      result = { id: item.id, revision: item.revision };
+      const result = { id: item.id, revision: item.revision };
+      if (onboardingEvent) result.event = onboardingEvent;
       if (notificationId) result.notification_id = notificationId;
       requests.set(requestId, {
         actor: actor.id,

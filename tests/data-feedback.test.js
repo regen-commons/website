@@ -5,6 +5,16 @@ import "../seed-form.js";
 
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
+test("map profile links accept public websites and reject unsafe or retired links", () => {
+  assert.equal(RegenData.memberWebsite(" https://example.test/work?ref=map ").href, "https://example.test/work?ref=map");
+  assert.equal(RegenData.memberWebsite("http://example.test").hostname, "example.test");
+  for (const value of [
+    null, "", "https://", "/internal", "//example.test", "javascript:alert(1)",
+    "https://name:secret@example.test", "https://example.test/a b",
+    "https://www.notion.so/old", "https://team.notion.site/old", "https://notion.com/old",
+  ]) assert.equal(RegenData.memberWebsite(value), null);
+});
+
 test("seed retries retain a request identity; changed text receives a new identity", async () => {
   const keys=[];
   const save=RegenSeeds.createSaver(()=>{}, {fetch:async(_,options)=>{

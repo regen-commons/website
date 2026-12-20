@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
+import { pages, resolvePublicFile } from "../scripts/lib/site-files.js";
 
 // Prove inherited integration configuration cannot turn local tests into live writes.
 process.env.NOTION_TOKEN = "must-be-replaced";
@@ -37,6 +38,27 @@ test("fixture mode replaces credentials and reports its limits", async () => {
   });
 });
 
+test("public links avoid retired hosts and point to existing sections", async () => {
+  const markup = new Map();
+  for (const file of pages) {
+    const source = await readFile(new URL("../" + file, import.meta.url), "utf8");
+    markup.set(file, source.replace(/<!--[\s\S]*?-->/g, ""));
+  }
+  for (const [file, html] of markup) {
+    for (const [, href] of html.matchAll(/<a\b[^>]*?\bhref=["']([^"']+)["']/gi)) {
+      const url = new URL(href, "https://regencommons.com/" + file);
+      assert.doesNotMatch(url.hostname, /(^|\.)(notion\.(so|site|com)|portal\.opencivics\.co)$/i, file);
+      if (url.origin !== "https://regencommons.com" || !url.hash) continue;
+      const target = resolvePublicFile(url.pathname);
+      const id = decodeURIComponent(url.hash.slice(1));
+      // These hashes switch panels and views through JavaScript.
+      if (target === "learn.html" && id === "plant") continue;
+      if (target === "council.html" && markup.get(target).includes('id="nav-' + id + '"')) continue;
+      assert.ok(markup.get(target)?.includes('id="' + id + '"'), file + " links to a missing section: " + href);
+    }
+  }
+});
+
 test("the launcher reports an occupied port and preserves the existing server", async () => {
   const child = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/dev.js", import.meta.url))], {
     env: { ...process.env, PORT: String(server.address().port) },
@@ -49,7 +71,7 @@ test("the launcher reports an occupied port and preserves the existing server", 
 });
 
 test("public pages and clean routes work; private files and foreign origins do not", async () => {
-  for (const path of ["/", "/learn", "/map.html", "/seeds/", "/join?step=1"]) {
+  for (const path of ["/", "/learn", "/map.html", "/seeds/", "/join?step=1", "/claims-engine"]) {
     const response = await request(path);
     assert.equal(response.status, 200, path);
     assert.match(await response.text(), /Local demo · synthetic data/);
@@ -125,6 +147,19 @@ test("seed validation and honeypot run in the actual handler; accepted seeds are
   const { seeds } = await (await request("/api/seeds")).json();
   assert.ok(seeds.some((seed) => seed.text === "A synthetic new seed"));
   assert.ok(!seeds.some((seed) => seed.text === "Bot seed"));
+});
+
+test("membership references open the matching sections on the public site", async () => {
+  const join = await (await request("/join")).text();
+  const docs = await (await request("/membership")).text();
+  assert.doesNotMatch(join, /notion\.so|portal\.opencivics|value="organization"|name="telegram"/);
+  const references = [...join.matchAll(/<a href="\/membership#([\w-]+)"[^>]*>/g)];
+  assert.deepEqual(references.map(([, id]) => id).sort(), ["agreement", "capital", "onboarding", "protocol"]);
+  for (const [anchor, id] of references) {
+    assert.match(anchor, /target="_blank"/);
+    assert.match(anchor, /rel="noopener"/);
+    assert.ok(docs.includes(`id="${id}"`));
+  }
 });
 
 test("application validation, pending publication gate, and rate limiting use actual handlers", async () => {

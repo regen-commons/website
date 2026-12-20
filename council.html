@@ -11,6 +11,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'"
     />
     <title>Steward desk · Regen Commons</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script src="/admin/theme.js"></script>
     <link rel="stylesheet" href="/admin/style.css" />
     <script src="/logo-canvas.js" defer></script>
@@ -20,7 +21,7 @@
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="masthead">
-      <a class="wordmark logo-mark" href="/index.html">
+      <a class="wordmark logo-mark" href="/">
         <canvas
           id="logo-canvas"
           width="76"
@@ -162,6 +163,7 @@
             ><a id="nav-members" href="#members"
               >Members <span aria-hidden="true">→</span></a
             >
+            <a id="nav-communications" href="#communications">Communications <span aria-hidden="true">→</span></a>
             <a id="nav-messages" href="#messages">Messages <span aria-hidden="true">→</span></a>
             <a id="nav-seeds" href="#seeds"
               >Seeds <span aria-hidden="true">→</span></a
@@ -240,10 +242,11 @@
               ><button id="next" class="secondary" type="button">Next</button>
             </div>
           </section>
+          <section id="communications" hidden aria-label="Council email"></section>
           <section id="messages" hidden aria-label="Contact messages"></section>
           <section id="detail" hidden aria-label="Application detail"></section>
           <section id="members" hidden aria-label="Member profiles">
-            <div id="member-list" class="member-grid"></div>
+            <div id="member-list" class="member-directory"></div>
           </section>
           <section
             id="content-management"

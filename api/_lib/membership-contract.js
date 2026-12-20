@@ -7,6 +7,7 @@ export const membershipActions = [
   "link-profile",
   "set-membership-status",
   "set-profile-visibility",
+  "set-onboarding",
 ];
 export const reviewTransitions = {
   pending: ["approved", "declined", "changes_requested"],
@@ -15,7 +16,42 @@ export const reviewTransitions = {
   declined: ["pending"],
   legacy_active: ["approved", "declined", "changes_requested", "pending"],
 };
+export const onboardingSteps = ["welcomed", "profile_reviewed", "first_contribution"];
 export const membershipStates = ["unconfirmed", "active", "paused", "ended"];
+
+// Keep manual drafts and the fixture in step with the approval transaction.
+// Only these named fields may move from an application to a profile.
+export function profileDraft(application) {
+  const answers = application.original_answers;
+  const read = (key, max) => {
+    const value = typeof answers[key] === "string" ? answers[key].trim() : "";
+    return value.length <= max ? value : "";
+  };
+  let website = read("website", 2048);
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/[^\s]*)?$/i.test(website))
+    website = "https://" + website;
+  const raw = answers["contribution-area"];
+  const selected = typeof raw === "string"
+    ? raw.split(",").map((item) => item.trim().toLowerCase().replaceAll(" ", "-"))
+    : raw;
+  const areas = [
+    "Governance design",
+    "Community facilitation",
+    "Knowledge sharing",
+    "Project development",
+    "Cultural stewardship",
+    "Communications",
+  ];
+  return {
+    name: application.display_name,
+    member_type: application.applicant_type,
+    location: read("location", 300),
+    website: website.length <= 2048 && /^https?:\/\/(?![^/]*@)\S+$/i.test(website) ? website : null,
+    contribution_areas: areas.filter(
+      (area) => Array.isArray(selected) && selected.includes(area.toLowerCase().replaceAll(" ", "-")),
+    ),
+  };
+}
 
 export function membershipCommand(body) {
   const fail = () => {
@@ -43,6 +79,20 @@ export function membershipCommand(body) {
     !uuid.test(body.request_id || "")
   )
     fail();
+  if (body.action === "set-onboarding") {
+    const allowed = ["action", "request_id", "id", "revision", ...onboardingSteps];
+    if (
+      typeof body.request_id !== "string" ||
+      Object.keys(body).some((key) => !allowed.includes(key)) ||
+      onboardingSteps.some((step) => typeof body[step] !== "boolean")
+    ) fail();
+    return {
+      action: body.action,
+      id: id(body.id),
+      revision: revision(body.revision),
+      ...Object.fromEntries(onboardingSteps.map((step) => [step, body[step]])),
+    };
+  }
   const command = {
     action: body.action,
     reason: text(body.reason, 1000, true),
@@ -148,6 +198,16 @@ export function membershipCommand(body) {
         );
       }
     }
+  }
+  if (body.reviewed_profile_ids !== undefined) {
+    const ids = body.reviewed_profile_ids;
+    if (
+      !((command.action === "review-application" && command.state === "approved") ||
+        (command.action === "save-profile" && command.application_id)) ||
+      !Array.isArray(ids)
+    ) fail();
+    fields.push("reviewed_profile_ids");
+    command.reviewed_profile_ids = ids.map(id).sort();
   }
   if (
     Object.keys(body).some(

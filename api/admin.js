@@ -5,6 +5,7 @@ import {
 } from "./_lib/content-contract.js";
 import {
   membershipActions,
+  profileDraft,
   membershipCommand,
 } from "./_lib/membership-contract.js";
 
@@ -51,6 +52,50 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
           if (token) await provider().signOut(token);
           res.setHeader("Set-Cookie", cookie());
           return res.status(200).json({ ok: true });
+        }
+        if (body.action === "council-mail" || body.action === "council-mail-filtered") {
+          if (!token) throw new AdminError(401, "sign_in_required");
+          const db = provider();
+          await db.authorize(token);
+          const { op, id, revision, subject, body: content, send_at, excluded, audience_filter } = body;
+          if ((body.action === "council-mail-filtered" && (!audience_filter || audience_filter === "all")) ||
+              (audience_filter !== undefined && !["all", "incomplete", "welcomed", "profile_reviewed", "first_contribution"].includes(audience_filter)))
+            throw new AdminError(400, "invalid_mail_filter");
+          if (
+            !["draft", "schedule", "cancel", "test"].includes(op) ||
+            typeof id !== "string" ||
+            !uuid.test(id) ||
+            !Number.isSafeInteger(revision) ||
+            revision < 0 ||
+            (op !== "cancel" &&
+              (typeof subject !== "string" ||
+                !subject.trim() ||
+                subject.length > 160 ||
+                /[\r\n]/.test(subject) ||
+                typeof content !== "string" ||
+                !content.trim() ||
+                content.length > 6000 ||
+                !Array.isArray(excluded) ||
+                excluded.length > 500 ||
+                excluded.some((value) => typeof value !== "string" || !uuid.test(value)))) ||
+            (op === "schedule" &&
+              (typeof send_at !== "string" ||
+                !send_at.endsWith("Z") ||
+                !(Date.parse(send_at) > Date.now())))
+          )
+            throw new AdminError(400, "invalid_mail");
+          return res.status(200).json(
+            await db.councilMail(token, {
+              op,
+              id,
+              revision,
+              subject,
+              body: content,
+              send_at,
+              excluded,
+              audience_filter,
+            })
+          );
         }
         if (membershipActions.includes(body.action)) {
           if (!token) throw new AdminError(401, "sign_in_required");
@@ -147,6 +192,8 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
       const user = await db.authorize(token);
       const resource = params.get("resource") || "session";
       if (resource === "session") return res.status(200).json({ user });
+      if (resource === "communications")
+        return res.status(200).json(await db.councilMail(token, { op: "list" }));
       if (resource === "messages") {
         const value = params.get("offset") || "0";
         if (!/^\d{1,7}$/.test(value))
@@ -184,7 +231,10 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
       if (resource === "application") {
         const id = params.get("id");
         if (!uuid.test(id || "")) throw new AdminError(400, "invalid_id");
-        return res.status(200).json(await db.application(token, id));
+        const detail = await db.application(token, id);
+        if (!detail.application.member_id)
+          detail.draft = profileDraft(detail.application);
+        return res.status(200).json(detail);
       }
       if (resource === "email-deliveries") {
         const id = params.get("id");
@@ -225,7 +275,7 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
       }
       throw new AdminError(404, "not_found");
     } catch (error) {
-      if ([401, 403].includes(error.status))
+      if ([401, 403].includes(error.status) && error.message !== "mail_permission_required")
         res.setHeader("Set-Cookie", cookie());
       // Provider errors may contain personal data. Return/log only our fixed codes.
       return res.status(error instanceof AdminError ? error.status : 503).json({

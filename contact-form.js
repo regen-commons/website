@@ -12,6 +12,6 @@ attachContactForm({
     saved:
       "Your message was saved for the steward council. Thank you for reaching out.",
     rateLimited:
-      "Too many messages from this connection. Please try again later, or use the email link above.",
+      "Too many messages from this connection. Your message is still here. Please try again in an hour.",
   },
 });

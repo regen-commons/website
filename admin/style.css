@@ -347,6 +347,7 @@ code {
   align-items: flex-start;
 }
 .page-heading h1 {
+  overflow-wrap: anywhere;
   margin-bottom: 0.7rem;
 }
 .badge {
@@ -383,9 +384,9 @@ code {
 }
 .application-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px 200px;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 12rem);
   gap: 1rem;
-  padding: 1.35rem 1.1rem;
+  padding: 0.9rem 1.1rem;
   border: 1px solid var(--line);
   border-bottom: 0;
   background: var(--panel);
@@ -401,6 +402,19 @@ code {
   margin: 0.3rem 0 0;
   font-size: 0.8rem;
   color: var(--muted);
+}
+.application-row p:empty {
+  display: none;
+}
+.application-row .badge {
+  max-width: 10rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.application-row p + a {
+  display: inline-block;
+  padding-block: 0.3rem;
+  font-size: 0.85rem;
 }
 .application-row .meta {
   font-size: 0.8rem;
@@ -465,13 +479,206 @@ code {
   border-radius: 3px;
   font-size: 0.75rem;
 }
-.member-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 1.5rem;
+.directory-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0 0.75rem;
+  font-size: 0.9rem;
 }
-.member-grid .profile-card {
+.directory-caption a {
+  padding-block: 0.35rem;
+  font-weight: 600;
+}
+.review-shortcut {
+  display: none;
+}
+.member-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 1.25rem;
+  align-items: center;
+  text-align: left;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 400;
+}
+.member-row + .member-row {
+  border-top: 0;
+}
+.member-row:is(:hover, :focus-visible) {
+  background: var(--wash);
+  filter: none;
+  position: relative;
+}
+.member-identity {
+  min-width: 0;
+  display: grid;
+  font-size: 0.85rem;
+}
+.member-identity > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.member-identity strong {
+  font: 400 1.25rem/1.4 var(--font-display);
+}
+.member-open {
+  color: var(--green);
+  font-weight: 600;
+}
+.member-states {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.onboarding-progress {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.onboarding-progress progress {
+  width: 100%;
+  min-width: 5rem;
+  max-width: 6.5rem;
+  height: 0.5rem;
+  accent-color: var(--green);
+}
+.onboarding h2 {
+  margin-bottom: 0.5rem;
+}
+.onboarding > .help {
+  margin-bottom: 0.75rem;
+}
+.onboarding label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 3rem;
+  padding-block: 0.5rem;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 500;
   margin: 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.onboarding input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+.onboarding label .help {
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+.onboarding-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+.onboarding-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.onboarding-actions .help:empty {
+  display: none;
+}
+.member-dialog .onboarding {
+  padding: 1rem;
+  margin: 1rem 0;
+  background: var(--paper);
+}
+.member-dialog .onboarding h2 {
+  font-size: 1.25rem;
+  margin-top: 0;
+}
+.member-dialog .onboarding .help {
+  font-size: 0.85rem;
+}
+.member-dialog {
+  width: min(36rem, 92vw);
+  max-height: 85dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.member-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+html:has(.member-dialog[open]) {
+  overflow: hidden;
+}
+.dialog-actions {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  padding: 0.8rem 1.3rem;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.dialog-actions a {
+  font-weight: 600;
+}
+.member-dialog .profile-card,
+.application-profile details .profile-card,
+.membership-controls details .membership-form {
+  margin: 0;
+  border: 0;
+  padding: 1.3rem;
+}
+.application-profile details .profile-card,
+.membership-controls details .membership-form {
+  padding: 1rem 0 0;
+}
+.member-dialog .badge + .badge {
+  margin-left: 0.5rem;
+}
+.member-dialog h3 {
+  margin: 1rem 0 0.4rem;
+}
+@media (max-width: 650px), (min-width: 851px) and (max-width: 1020px) {
+  .member-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.6rem;
+    padding: 0.9rem;
+  }
+  .member-identity strong {
+    display: -webkit-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .onboarding-progress {
+    justify-self: end;
+  }
+  .member-states {
+    gap: 0.25rem;
+  }
+  .member-open {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 0.8rem;
+  }
 }
 .empty {
   padding: 2rem;
@@ -506,19 +713,26 @@ footer {
   .content {
     padding: 1.7rem 1.2rem 3rem;
   }
+  .review-shortcut {
+    display: block;
+    font-size: 1rem;
+    font-weight: 400;
+  }
+  .membership-controls, #view-title {
+    scroll-margin-top: 6.5rem;
+  }
   .detail-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .application-row {
-    grid-template-columns: minmax(0, 1fr) 90px;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .application-row .meta {
     grid-column: 1/-1;
     display: flex;
-    gap: 1rem;
-  }
-  .member-grid {
-    grid-template-columns: 1fr;
+    flex-wrap: wrap;
+    gap: 0.2rem 1rem;
+    align-items: baseline;
   }
 }
 @media (max-width: 480px) {
@@ -540,6 +754,19 @@ footer {
   }
   .filters > div {
     flex: 1;
+  }
+  .member-directory .filters > div {
+    flex-basis: 100%;
+  }
+  .onboarding label {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .onboarding label .help {
+    grid-column: 2;
+  }
+  .onboarding-actions button {
+    width: 100%;
   }
   .filters button {
     width: 100%;
@@ -597,14 +824,40 @@ footer {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
 }
-.application-grid > .application-answers {
-  grid-column: 1;
-  grid-row: 1 / span 2;
+.application-grid > * { min-width: 0; }
+.application-grid summary {
+  cursor: pointer;
+  font: 400 1.2rem/1.4 var(--font-display);
 }
-.application-grid > .email-delivery,
-.application-grid > .application-profile {
-  grid-column: 2;
+.application-grid summary + * {
+  margin-top: 1rem;
+}
+.match-notice {
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+.match-notice ul {
+  margin: 0.6rem 0;
+  padding-inline-start: 1.2rem;
+}
+.match-notice li + li {
+  margin-top: 0.6rem;
+}
+.match-notice span {
+  display: block;
+}
+.match-notice p {
   margin-bottom: 0;
+}
+.membership-controls details {
+  margin-top: 1rem;
+}
+.membership-controls details summary {
+  font: 500 0.9rem/1.5 var(--font-sans);
+  color: var(--green);
+}
+.application-grid .detail-card {
+  margin-bottom: 1rem;
 }
 .application-grid {
   align-items: start;
@@ -625,14 +878,6 @@ footer {
 .email-delivery [role="status"] {
   margin-block: 1rem 0;
 }
-@media (max-width: 850px) {
-  .application-grid > .email-delivery,
-  .application-grid > .application-answers,
-  .application-grid > .application-profile {
-    grid-column: 1;
-    grid-row: auto;
-  }
-}
 @media (max-width: 600px) {
   .header-actions {
     gap: 0.5rem;
@@ -651,7 +896,6 @@ footer {
   margin-bottom: 1.1rem;
   min-width: 0;
 }
-.membership-controls,
 .membership-state-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -687,14 +931,8 @@ footer {
 .membership-form :is(input, textarea, select) {
   max-width: 100%;
 }
-.membership-form h2,
-.membership-controls summary {
+.membership-form h2 {
   margin-top: 0;
-}
-.membership-controls summary {
-  cursor: pointer;
-  font-family: var(--font-serif);
-  font-size: 1.4rem;
 }
 .state-summary {
   font-family: var(--font-sans);
@@ -708,7 +946,6 @@ footer {
   .member-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .membership-controls,
   .membership-state-grid {
     grid-template-columns: 1fr;
   }
@@ -869,4 +1106,44 @@ textarea:focus-visible {
 .applicant-message {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+#communications {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+#communications :is(article, details, h2, section, .mail-actions) {
+  margin-block: 1.25rem;
+}
+#communications summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#mail-onboarding + .help {
+  margin-top: 0.5rem;
+}
+#communications details label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.4rem 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+#communications input[type="checkbox"] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+#communications button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+.mail-copy {
+  white-space: pre-wrap;
 }

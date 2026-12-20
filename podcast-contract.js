@@ -54,26 +54,18 @@ export function podcastMessage(input) {
     !Array.isArray(chosen) ||
     typeof note !== "string" ||
     note.trim().length > podcastNoteLimit ||
-    chosen.some(
-      (value) => !podcastInterests.some((interest) => interest.value === value),
-    )
+    chosen.some((value) => !podcastInterests.some((interest) => interest.value === value))
   )
     throw new Error("invalid_podcast_message");
-  const interests = podcastInterests.filter((interest) =>
-    chosen.includes(interest.value),
-  );
-  if (isEmptyPodcastMessage(chosen, note))
-    throw new Error("empty_podcast_message");
+  const interests = podcastInterests.filter((interest) => chosen.includes(interest.value));
+  if (isEmptyPodcastMessage(chosen, note)) throw new Error("empty_podcast_message");
   return contactPayload({
     name: input.name,
     email: input.email,
-    subject:
-      "Podcast: " +
-      (interests.map((interest) => interest.subject).join(", ") || "note"),
+    subject: "Podcast: " + (interests.map((interest) => interest.subject).join(", ") || "note"),
     message: [
       interests.length &&
-        "Ways to take part: " +
-          interests.map((interest) => interest.label).join("; "),
+        "Ways to take part: " + interests.map((interest) => interest.label).join("; "),
       note.trim(),
     ]
       .filter(Boolean)

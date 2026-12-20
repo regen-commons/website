@@ -28,12 +28,9 @@ form.elements.note.maxLength = podcastNoteLimit;
 const firstInterest = list.querySelector("input");
 function checkForContent() {
   firstInterest.setCustomValidity(
-    isEmptyPodcastMessage(
-      new FormData(form).getAll("interests"),
-      form.elements.note.value,
-    )
+    isEmptyPodcastMessage(new FormData(form).getAll("interests"), form.elements.note.value)
       ? "Choose a way to take part, or write a note below."
-      : "",
+      : ""
   );
 }
 form.addEventListener("input", checkForContent);
@@ -52,11 +49,9 @@ attachContactForm({
     });
   },
   messages: {
-    invalid:
-      "Check your name and email address, then choose a way to take part or write a note.",
-    saved:
-      "Your message was saved for the steward council. Thank you. We’ll reply by email.",
+    invalid: "Check your name and email address, then choose a way to take part or write a note.",
+    saved: "Your message was saved for the steward council. Thank you. We’ll reply by email.",
     rateLimited:
-      "Too many messages from this connection. Please try again later.",
+      "Too many messages from this connection. Your message is still here. Please try again in an hour.",
   },
 });

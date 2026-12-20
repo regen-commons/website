@@ -39,7 +39,7 @@
     }
     .join-layout {
       display: grid;
-      grid-template-columns: 440px 1fr;
+      grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr);
       gap: 4rem;
       max-width: 1320px;
       margin: 0 auto;
@@ -61,27 +61,42 @@
     }
     .join-intro-copy p {
       font-family: 'Source Serif 4', Georgia, serif;
-      font-size: 0.85rem;
+      font-size: 1rem;
       color: var(--ink-mid);
       line-height: 1.55;
       margin: 0 0 0.7rem;
     }
     .join-intro-copy p.join-intro-meta {
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 0.7rem;
+      font-size: 0.85rem;
       letter-spacing: 0.05em;
-      color: var(--ink-dim);
+      color: var(--ink-mid);
       line-height: 1.7;
       font-style: italic;
       margin-top: 0.9rem;
       padding-top: 0.8rem;
       border-top: 1px solid rgba(var(--copper-rgb), 0.10);
     }
-    @media (max-width: 768px) {
+    .join-form fieldset { min-width: 0; padding: 0; border: 0; }
+    .join-form legend { padding: 0; }
+    .join-form .join-hint, .join-form .join-label-hint { color: var(--ink-mid); font-size: 0.9rem; }
+    .join-form :is(.join-radio, .join-check) { min-height: 44px; align-items: center; }
+    .join-form :is(.join-radio, .join-check) input { margin-top: 0; border-color: var(--ink-mid); }
+    .join-form :focus-visible { outline: 2px solid var(--copper); outline-offset: 3px; }
+    .join-form .join-heading:focus { outline: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .join-step.active { animation: none; }
+    }
+    @media (max-width: 960px) {
+      .join-page-title { font-size: clamp(1.65rem, 7.5vw, 2.4rem); }
+      .join-sidebar h2 { font-size: 1.1rem; }
+      .join-intro-copy p { font-size: 0.9rem; }
+      .join-intro-copy p.join-intro-meta { font-size: 0.8rem; letter-spacing: normal; }
+      .join-progress { margin-bottom: 1.2rem; }
       .join-layout {
         grid-template-columns: 1fr;
-        gap: 2.5rem;
-        padding-top: 1.5rem;
+        gap: 1.2rem;
+        padding-top: 1rem;
       }
       .join-sidebar { position: static; }
     }
@@ -112,24 +127,21 @@
 
   <canvas aria-hidden="true" id="mycelium-canvas"></canvas>
 
-  <h1 class="join-page-title">Become a Member</h1>
+  <h1 class="join-page-title">Become a member</h1>
 
   <main class="join-layout" id="main-content" tabindex="-1">
     <aside class="join-sidebar">
-      <h2>Membership Application</h2>
+      <h2>Before you apply</h2>
       <div class="join-intro-copy">
-        <p>Thank you for your interest in joining the Regen Commons. As we begin to open membership, we're onboarding the initial participants who contributed to the Regen Commons governance design process, alongside a close-knit cohort of Steward-attested peers to seed the commons and initialize self-governance. Together, you will make up the first cohort of Regen Commons Members.</p>
-        <p>If you're not part of one of those two groups, you're still able to apply, but your application will not be considered until we open the second cohort.</p>
-        <p>However you ended up here, your responses to the following questions will help the steward council understand who you are, what you care about, and how you might contribute to our shared commons.</p>
-        <p>There are no trick questions. We're looking for honesty, alignment, and genuine interest, not perfect answers. Please write in your own voice without over-reliance on generative AI.</p>
-        <p class="join-intro-meta">Your full responses will be shared with the steward council. Basic details (name, role, organization) will be displayed publicly on the Regen Commons website. Some contact details will be shared with other Commons Members.</p>
+        <p>Apply as an individual. We’re reviewing applications from governance contributors and people invited by stewards first. If you’re in neither group, we’ll review yours when the second cohort opens.</p>
+        <p class="join-intro-meta">The council reviews your answers. After approval, a steward can publish your name, location, public link and selected contribution areas. Contact details stay off the public map.</p>
       </div>
     </aside>
 
     <div class="join-form-card">
 
     <!-- ── Progress ── -->
-    <div class="join-progress">
+    <div class="join-progress" aria-hidden="true">
       <div class="join-step-dot active" data-step="1"></div>
       <div class="join-step-line"></div>
       <div class="join-step-dot" data-step="2"></div>
@@ -143,7 +155,7 @@
       <div class="join-step-dot" data-step="6"></div>
     </div>
 
-    <form class="join-form" id="join-form" novalidate>
+    <form class="join-form" id="join-form" method="post" action="/api/apply" novalidate>
 
       <div aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;height:0;width:0;overflow:hidden">
         <label>Confirm website (leave blank)
@@ -156,65 +168,43 @@
         <span class="join-eyebrow">Step 1 of 6</span>
         <h2 class="join-heading" tabindex="-1">About you</h2>
 
+        <input type="hidden" name="applicant-type" value="individual" />
         <div class="join-field">
-          <label class="join-label">Are you applying as an individual or on behalf of an organization?</label>
-          <div class="join-radio-group">
-            <label class="join-radio">
-              <input type="radio" name="applicant-type" value="individual" checked />
-              <span>Individual</span>
-            </label>
-            <label class="join-radio">
-              <input type="radio" name="applicant-type" value="organization" />
-              <span>Organization</span>
-            </label>
-          </div>
+          <label class="join-label" for="full-name">Full name</label>
+          <input type="text" id="full-name" name="full-name" class="join-input" autocomplete="name" maxlength="200" required />
         </div>
 
         <div class="join-field">
-          <label class="join-label" for="full-name">Full name <span class="join-label-hint">(or organization name, if applying as an organization)</span></label>
-          <input type="text" id="full-name" name="full-name" class="join-input" autocomplete="name" placeholder="Your name or organization name" required />
+          <label class="join-label" for="location">Location</label>
+          <p class="join-hint" id="location-hint">A city, region or bioregion is enough. Choose a place you’re comfortable sharing publicly.</p>
+          <input type="text" id="location" name="location" class="join-input" aria-describedby="location-hint" maxlength="300" required />
         </div>
 
         <div class="join-field">
-          <label class="join-label" for="location">Location <span class="join-label-hint">(bioregion, city, or however you identify your place)</span></label>
-          <input type="text" id="location" name="location" class="join-input" placeholder="e.g. Cascadia, Lisbon, nomadic" required />
+          <label class="join-label" for="email">Email address</label>
+          <p class="join-hint" id="email-hint">We’ll send application updates here.</p>
+          <input type="email" id="email" name="email" class="join-input" autocomplete="email" maxlength="254" pattern=".+@.+[.].+" aria-describedby="email-hint" required />
         </div>
 
         <div class="join-field">
-          <label class="join-label" for="telegram">Telegram <span class="join-label-hint">(personal or organization rep handle)</span></label>
-          <input type="text" id="telegram" name="telegram" class="join-input" placeholder="@yourhandle" required />
-        </div>
-
-        <div class="join-field">
-          <label class="join-label" for="email">Email address <span class="join-label-hint">(your personal or organizational rep email)</span></label>
-          <input type="email" id="email" name="email" class="join-input" autocomplete="email" placeholder="you@example.com" required />
+          <label class="join-label" for="preferred-contact">Another way to reach you <span class="join-label-hint">(optional)</span></label>
+          <p class="join-hint" id="contact-hint">Include the platform and your contact details, such as a WhatsApp number, Telegram handle or LinkedIn link.</p>
+          <input type="text" id="preferred-contact" name="preferred-contact" class="join-input" aria-describedby="contact-hint" maxlength="300" />
         </div>
 
         <div class="join-field">
           <label class="join-label" for="website">Website, portfolio, or public profile <span class="join-label-hint">(optional)</span></label>
-          <input type="url" id="website" name="website" class="join-input" autocomplete="url" placeholder="https://" />
+          <input type="url" id="website" name="website" class="join-input" autocomplete="url" maxlength="2048" pattern="https?://.+" placeholder="https://" />
         </div>
 
         <div class="join-field">
-          <label class="join-label" for="nominator">Did someone invite you to apply? <span class="join-label-hint">(optional: name of nominating steward or member)</span></label>
+          <label class="join-label" for="nominator">Who invited you? <span class="join-label-hint">(optional)</span></label>
           <input type="text" id="nominator" name="nominator" class="join-input" placeholder="Their name" />
-        </div>
-
-        <div class="join-org-fields" style="display:none;">
-          <div class="join-field">
-            <label class="join-label" for="org-rep">Designated representative name &amp; role <span class="join-label-hint">(optional: the person who will participate on behalf of the organization)</span></label>
-            <input type="text" id="org-rep" name="org-rep" class="join-input" placeholder="e.g. Jane Doe, Director of Programs" />
-          </div>
-
-          <div class="join-field">
-            <label class="join-label" for="org-description">Brief description of the organization <span class="join-label-hint">(optional: mission, size, and primary activities; 2&ndash;3 sentences)</span></label>
-            <textarea id="org-description" name="org-description" class="join-textarea" rows="3" placeholder="What does the organization do, and at what scale?"></textarea>
-          </div>
         </div>
 
         <div class="join-nav">
           <span></span>
-          <button type="button" class="btn join-next" data-to="2"><span class="btn-label">Continue</span> &rarr;</button>
+          <button type="button" class="btn join-next" data-to="2"><span class="btn-label">Continue</span></button>
         </div>
       </div>
 
@@ -222,17 +212,17 @@
       <div class="join-step" data-step="2">
         <span class="join-eyebrow">Step 2 of 6</span>
         <h2 class="join-heading" tabindex="-1">Your relationship with regeneration</h2>
-        <p class="join-intro">We assess this broadly: through any domain, in any language.</p>
+        <p class="join-intro">You can answer in any language.</p>
 
         <div class="join-field">
-          <label class="join-label" for="regen-relationship">How would you describe your or your organization's relationship to regenerative work or thinking?</label>
-          <p class="join-hint">This could be through your profession, practice, community involvement, or personal worldview. For organizations: describe how regenerative principles show up in your mission and activities. (Suggested: 3&ndash;5 sentences.)</p>
+          <label class="join-label" for="regen-relationship">How does regeneration show up in your life or work?</label>
+          <p class="join-hint">You could share an example from your work, your community or your daily life. Three to five sentences is plenty.</p>
           <textarea id="regen-relationship" name="regen-relationship" class="join-textarea" rows="6" required></textarea>
         </div>
 
         <div class="join-nav">
-          <button type="button" class="join-back" data-to="1">&larr; Back</button>
-          <button type="button" class="btn join-next" data-to="3"><span class="btn-label">Continue</span> &rarr;</button>
+          <button type="button" class="join-back" data-to="1">Back</button>
+          <button type="button" class="btn join-next" data-to="3"><span class="btn-label">Continue</span></button>
         </div>
       </div>
 
@@ -240,7 +230,7 @@
       <div class="join-step" data-step="3">
         <span class="join-eyebrow">Step 3 of 6</span>
         <h2 class="join-heading" tabindex="-1">Alignment and values</h2>
-        <p class="join-intro">How your or your organization's values and collaborative approach align with the Commons.</p>
+        <p class="join-intro">Tell us how you work with others.</p>
 
         <div class="join-field">
           <label class="join-label" for="values-resonance">Which core values resonate most strongly with your own practice, and how do they show up in your work or life?</label>
@@ -250,31 +240,31 @@
 
         <div class="join-field">
           <label class="join-label" for="meaningful-participation">What would meaningful participation look like for you?</label>
-          <p class="join-hint">The Regen Commons is designed to help individuals and organizations pool resources, steward shared identity, and coordinate regenerative action together. What would become possible in your work if you had that kind of shared infrastructure to draw on? (Suggested: 2&ndash;4 sentences.)</p>
+          <p class="join-hint">What could you do with others here that would be hard to do alone? Two to four sentences is enough.</p>
           <textarea id="meaningful-participation" name="meaningful-participation" class="join-textarea" rows="5" required></textarea>
         </div>
 
         <div class="join-nav">
-          <button type="button" class="join-back" data-to="2">&larr; Back</button>
-          <button type="button" class="btn join-next" data-to="4"><span class="btn-label">Continue</span> &rarr;</button>
+          <button type="button" class="join-back" data-to="2">Back</button>
+          <button type="button" class="btn join-next" data-to="4"><span class="btn-label">Continue</span></button>
         </div>
       </div>
 
       <!-- ══════════ STEP 4: WHAT WE CONTRIBUTE ══════════ -->
       <div class="join-step" data-step="4">
         <span class="join-eyebrow">Step 4 of 6</span>
-        <h2 class="join-heading" tabindex="-1">What we contribute</h2>
-        <p class="join-intro">Think broadly: contributions can include <strong>Intellectual, Social, Cultural, Experiential, Material, Living, Financial, and Spiritual</strong> capital.</p>
+        <h2 class="join-heading" tabindex="-1">Your contribution</h2>
+        <p class="join-intro">A contribution could be a skill, a tool, an introduction or time spent caring for a place.</p>
 
         <div class="join-field">
-          <label class="join-label" for="capital-contribution">Which of the eight forms of capital could you or your organization contribute to the Regen Commons? What specific form might that take?</label>
-          <p class="join-hint">See the <a href="https://www.notion.so/Member-Contribution-Onboarding-Form-v0-1-35206d2570f280b784c8dec4257f2420" class="join-link" target="_blank" rel="noopener">Member Contribution Onboarding Form v0.1</a> for contribution details. (Suggested: 3&ndash;5 sentences.)</p>
+          <label class="join-label" for="capital-contribution">What could you contribute to Regen Commons?</label>
+          <p class="join-hint">See examples of the <a href="/membership#capital" class="join-link" target="_blank" rel="noopener">eight forms of capital</a> or read the <a href="/membership#onboarding" class="join-link" target="_blank" rel="noopener">contribution onboarding guide</a>. Both open in a new tab.</p>
           <textarea id="capital-contribution" name="capital-contribution" class="join-textarea" rows="6" required></textarea>
         </div>
 
-        <div class="join-field">
-          <label class="join-label">Is there a specific area of the Commons' work where you'd be most excited to contribute?</label>
-          <p class="join-hint">Select as many as apply.</p>
+        <fieldset class="join-field">
+          <legend class="join-label">Where would you like to contribute?</legend>
+          <p class="join-hint">Choose any that interest you. You can skip this question.</p>
           <div class="join-checkbox-grid">
             <label class="join-check"><input type="checkbox" name="contribution-area" value="governance-design" /><span>Governance design</span></label>
             <label class="join-check"><input type="checkbox" name="contribution-area" value="community-facilitation" /><span>Community facilitation</span></label>
@@ -285,13 +275,14 @@
             <label class="join-check join-check--full"><input type="checkbox" name="contribution-area" value="other" id="contrib-other" /><span>Something else entirely</span></label>
           </div>
           <div class="join-field join-other-field" style="display:none; margin-top: 0.8rem;">
-            <input type="text" id="contribution-area-other" name="contribution-area-other" class="join-input" placeholder="Tell us more..." />
+            <label class="join-label" for="contribution-area-other">What else would you like to do?</label>
+            <input type="text" disabled id="contribution-area-other" name="contribution-area-other" class="join-input" placeholder="Tell us more..." />
           </div>
-        </div>
+        </fieldset>
 
         <div class="join-nav">
-          <button type="button" class="join-back" data-to="3">&larr; Back</button>
-          <button type="button" class="btn join-next" data-to="5"><span class="btn-label">Continue</span> &rarr;</button>
+          <button type="button" class="join-back" data-to="3">Back</button>
+          <button type="button" class="btn join-next" data-to="5"><span class="btn-label">Continue</span></button>
         </div>
       </div>
 
@@ -301,38 +292,23 @@
         <h2 class="join-heading" tabindex="-1">Participation and availability</h2>
         <p class="join-intro">We want to understand whether the timing and format of membership work for you right now.</p>
 
-        <div class="join-field">
-          <label class="join-label">Membership includes participation in 3 cohort onboarding events and ongoing engagement through monthly community calls or asynchronous channels. Are you (or a representative from your organization) able to commit to this level of participation for the coming quarter?</label>
+        <fieldset class="join-field">
+          <legend class="join-label">Can you attend three onboarding events next quarter and stay involved through monthly calls or by taking part on your own time?</legend>
           <div class="join-radio-stack">
             <label class="join-radio"><input type="radio" name="commitment" value="yes" required /><span>Yes</span></label>
             <label class="join-radio"><input type="radio" name="commitment" value="yes-with-constraints" /><span>Yes, with some constraints</span></label>
             <label class="join-radio"><input type="radio" name="commitment" value="unsure" /><span>I'm unsure (please explain below)</span></label>
           </div>
-        </div>
+        </fieldset>
 
         <div class="join-field">
           <label class="join-label" for="constraints">Are there any constraints on your availability or participation we should know about? <span class="join-label-hint">(optional: time zone, bandwidth, accessibility needs, etc.)</span></label>
           <textarea id="constraints" name="constraints" class="join-textarea" rows="3"></textarea>
         </div>
 
-        <div class="join-org-fields" style="display:none;">
-          <div class="join-field">
-            <label class="join-label">Are you a designated representative authorized to participate in governance processes (e.g. consent decisions, community deliberation) on behalf of the organization? <span class="join-label-hint">(optional)</span></label>
-            <div class="join-radio-stack">
-              <label class="join-radio"><input type="radio" name="authorized" value="yes" /><span>Yes</span></label>
-              <label class="join-radio"><input type="radio" name="authorized" value="yes-with-limits" /><span>Yes, with some limitations (please describe below)</span></label>
-            </div>
-          </div>
-
-          <div class="join-field">
-            <label class="join-label" for="other-colleagues">Other colleagues from your organization who might attend on its behalf? <span class="join-label-hint">(optional: names and emails)</span></label>
-            <textarea id="other-colleagues" name="other-colleagues" class="join-textarea" rows="3" placeholder="Name, email"></textarea>
-          </div>
-        </div>
-
         <div class="join-nav">
-          <button type="button" class="join-back" data-to="4">&larr; Back</button>
-          <button type="button" class="btn join-next" data-to="6"><span class="btn-label">Continue</span> &rarr;</button>
+          <button type="button" class="join-back" data-to="4">Back</button>
+          <button type="button" class="btn join-next" data-to="6"><span class="btn-label">Continue</span></button>
         </div>
       </div>
 
@@ -340,32 +316,32 @@
       <div class="join-step" data-step="6">
         <span class="join-eyebrow">Step 6 of 6</span>
         <h2 class="join-heading" tabindex="-1">Consent and agreement</h2>
-        <p class="join-intro">The principles and protocols that hold the commons together.</p>
+        <p class="join-intro">The documents below open in a new tab. Your answers will stay here while you read.</p>
 
-        <div class="join-field">
-          <label class="join-label">I have reviewed the Regen Commons <a href="https://portal.opencivics.co/regen-commons-membership-agreement" class="join-link" target="_blank" rel="noopener">Membership Agreement</a> and understand the commitments it entails.</label>
+        <fieldset class="join-field">
+          <legend class="join-label">I have reviewed the Regen Commons <a href="/membership#agreement" class="join-link" target="_blank" rel="noopener">Membership Agreement</a> and understand the commitments it entails.</legend>
           <div class="join-radio-stack">
             <label class="join-radio"><input type="radio" name="agreement-reviewed" value="yes" required /><span>Yes</span></label>
             <label class="join-radio"><input type="radio" name="agreement-reviewed" value="questions" /><span>I have questions (please describe below)</span></label>
           </div>
-        </div>
+        </fieldset>
 
-        <div class="join-field">
-          <label class="join-label">I understand that membership involves consenting to the Commons' <a href="https://portal.opencivics.co/regen-commons-contribution-protocol" class="join-link" target="_blank" rel="noopener">contribution protocol</a>, including collective decision-making, conflict transformation processes, and the possibility of membership review.</label>
+        <fieldset class="join-field">
+          <legend class="join-label">I understand that membership involves consenting to the <a href="/membership#protocol" class="join-link" target="_blank" rel="noopener">contribution protocol</a> and the agreement’s processes for collective decisions, conflict transformation and membership review.</legend>
           <div class="join-radio-stack">
             <label class="join-radio"><input type="radio" name="governance-consent" value="yes" required /><span>Yes</span></label>
             <label class="join-radio"><input type="radio" name="governance-consent" value="questions" /><span>I have questions (please describe below)</span></label>
           </div>
-        </div>
+        </fieldset>
 
         <div class="join-field">
-          <label class="join-label" for="closing-notes">Is there anything else you'd like the steward council to know about you or your interest in joining? <span class="join-label-hint">(optional)</span></label>
+          <label class="join-label" for="closing-notes">What questions or other notes do you have for the council? <span class="join-label-hint">(optional)</span></label>
           <textarea id="closing-notes" name="closing-notes" class="join-textarea" rows="4"></textarea>
         </div>
 
         <div class="join-nav">
-          <button type="button" class="join-back" data-to="5">&larr; Back</button>
-          <button type="submit" class="btn join-submit" id="join-submit"><span class="btn-label">Submit application</span> &rarr;</button>
+          <button type="button" class="join-back" data-to="5">Back</button>
+          <button type="submit" class="btn join-submit" id="join-submit"><span class="btn-label">Submit application</span></button>
         </div>
         <p class="join-error" id="join-error" role="alert" style="display:none;color:var(--ink);margin-top:1em;font-style:italic"></p>
       </div>
@@ -376,10 +352,10 @@
     <div class="join-step join-confirmation" data-step="done" id="join-confirmation" tabindex="-1">
       <div class="join-confirmation-inner">
         <span class="join-eyebrow">What happens next</span>
-        <h2 class="join-heading" tabindex="-1">Thank you for submitting.</h2>
-        <p class="join-intro">The council will review your responses, and your candidacy will enter a review period during which existing members may offer input. You'll hear back from your nominating steward within the cohort's review cycle.</p>
-        <p class="join-confirmation-quote">If you have questions at any point, reach out to the person who invited you; they're your primary point of contact through this process.</p>
-        <a href="/map" class="btn join-enter"><span class="btn-label">Return to the map</span> &rarr;</a>
+        <h2 class="join-heading" tabindex="-1">We received your application.</h2>
+        <p class="join-intro">The steward council will review your answers and may ask members for input. We’ll email you about the decision or any changes we need.</p>
+        <p class="join-confirmation-quote">If you have questions, ask the person who invited you or <a class="join-link" href="/about#contact-form">contact the council</a>.</p>
+        <a href="/map" class="btn join-enter"><span class="btn-label">Return to the map</span></a>
       </div>
     </div>
 

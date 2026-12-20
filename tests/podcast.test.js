@@ -4,11 +4,7 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createLocalServer } from "../scripts/lib/local-server.js";
-import {
-  podcastInterests,
-  podcastMessage,
-  podcastNoteLimit,
-} from "../podcast-contract.js";
+import { podcastInterests, podcastMessage, podcastNoteLimit } from "../podcast-contract.js";
 
 const server = createLocalServer();
 server.listen(0, "127.0.0.1");
@@ -35,22 +31,19 @@ test("a podcast message names the chosen interests for the council and keeps the
       message:
         "Ways to take part: Join a conversation as a guest; Suggest a question or topic\n\n" +
         "How does a commons credit oral knowledge?",
-    },
+    }
   );
   const noteOnly = podcastMessage({ ...sender, note: "Call it Commons Table" });
   assert.equal(noteOnly.subject, "Podcast: note");
   assert.equal(noteOnly.message, "Call it Commons Table");
   assert.equal(
     podcastMessage({ ...sender, interests: ["updates"], note: "" }).message,
-    "Ways to take part: Hear when the first episode is out",
+    "Ways to take part: Hear when the first episode is out"
   );
 });
 
 test("a podcast message needs something to answer, a known interest and a way to reply", () => {
-  for (const input of [
-    { ...sender },
-    { ...sender, interests: [], note: " hi " },
-  ])
+  for (const input of [{ ...sender }, { ...sender, interests: [], note: " hi " }])
     assert.throws(() => podcastMessage(input), /empty_podcast_message/);
   for (const input of [
     null,
@@ -97,12 +90,9 @@ test("a podcast message reaches the private council inbox and no public listing"
   for (const resource of ["members", "seeds", "contributions"])
     assert.doesNotMatch(
       await (await fetch(base + "/api/" + resource)).text(),
-      /Synthetic podcast note|listener@example/,
+      /Synthetic podcast note|listener@example/
     );
-  assert.equal(
-    (await fetch(base + "/api/admin?resource=messages")).status,
-    401,
-  );
+  assert.equal((await fetch(base + "/api/admin?resource=messages")).status, 401);
   const send = (payload) =>
     fetch(base + "/api/admin", {
       method: "POST",
@@ -122,11 +112,9 @@ test("a podcast message reaches the private council inbox and no public listing"
   const inbox = await (await read("resource=messages")).json();
   assert.deepEqual(
     inbox.items.map((item) => item.subject),
-    ["Podcast: guest"],
+    ["Podcast: guest"]
   );
-  const detail = await (
-    await read("resource=message&id=" + inbox.items[0].id)
-  ).json();
+  const detail = await (await read("resource=message&id=" + inbox.items[0].id)).json();
   assert.equal(detail.message.email, "listener@example.test");
   assert.equal(detail.message.message, body.message);
 });
@@ -136,7 +124,7 @@ test("a submit made before the form script runs is refused and never placed in a
   // email and note in the query string.
   assert.match(
     await (await fetch(base + "/podcast")).text(),
-    /<form id="podcast-form"[^>]*\smethod="post"[^>]*\saction="\/api\/contact"/,
+    /<form id="podcast-form"[^>]*\smethod="post"[^>]*\saction="\/api\/contact"/
   );
   const native = await fetch(base + "/api/contact", {
     method: "POST",
@@ -177,7 +165,7 @@ test("the podcast page is served with its form scripts and linked from the site"
     assert.match(
       await file(name),
       /<nav class="page-nav"(?:(?!<\/nav>)[\s\S])*href="\/podcast"/,
-      name,
+      name
     );
   assert.match(await file("sitemap.xml"), /regencommons\.com\/podcast</);
 });

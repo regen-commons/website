@@ -105,11 +105,53 @@ window.createMembershipUI = function ({
     });
     return el;
   }
-  function applicationControls({ application, profile }, memberData) {
+  function showMatches(container, matches) {
+    if (!matches.length) return;
+    const panel = node("div", null, "notice match-notice");
+    const list = node("ul");
+    for (const match of matches) {
+      const profile = match.kind === "profile";
+      const item = node("li");
+      const record = link(
+        match.name,
+        (profile ? "#members/" : "#applications/") + match.id,
+      );
+      record.target = "_blank";
+      record.rel = "noopener";
+      item.append(
+        record,
+        node("span", (profile ? "Profile" : "Application") + " · Same " + match.reasons.join(", ")),
+      );
+      list.append(item);
+    }
+    panel.append(
+      node("strong", "Possible duplicates"),
+      list,
+      node("p", "Open a record in a new tab to compare. A shared detail can belong to different people."),
+    );
+    container.append(panel);
+  }
+  function confirmNewProfile(form, profiles) {
+    if (!profiles.length) return null;
+    const caption = node("label", null, "contributor-option");
+    const box = node("input");
+    box.type = "checkbox";
+    box.required = true;
+    caption.append(box, document.createTextNode(
+      "I checked the suggested profiles. This applicant needs a separate profile.",
+    ));
+    form.append(caption);
+    return box;
+  }
+  function reviewedProfiles(box, profiles) {
+    return box?.checked ? { reviewed_profile_ids: profiles.map((profile) => profile.id) } : {};
+  }
+  function applicationControls({ application, profile, matches = [] }, memberData) {
+    const profiles = matches.filter((match) => match.kind === "profile");
     const root = node("section", null, "membership-controls");
     const review = form(
       "Application review",
-      "Approve, decline, or request changes and email the applicant. Membership standing and profile visibility stay unchanged. Reopening sends no email.",
+      "Approving, declining or requesting changes sends an email. Delivery of an approval marks the member as welcomed. Reopening sends none. Standing and visibility stay unchanged.",
     );
     review.append(
       node(
@@ -119,6 +161,20 @@ window.createMembershipUI = function ({
       ),
     );
     const options = reviewStates[application.review_state] || [];
+    const answers = application.original_answers;
+    if (options.includes("approved")) {
+      const consent = [answers["agreement-reviewed"], answers["governance-consent"]];
+      if (consent.some((answer) => answer !== "yes"))
+        review.append(
+          node(
+            "p",
+            consent.includes("questions")
+              ? "The applicant has questions about the agreement or protocol. Check their notes before deciding."
+              : "This application is missing an agreement or consent answer. Confirm it before approving.",
+            "notice",
+          ),
+        );
+    }
     const choice = select(review, "review-decision", "Decision", [
       ["", "Choose a decision"],
       ...options.map((state) => [
@@ -149,17 +205,24 @@ window.createMembershipUI = function ({
     const messageField = applicantMessage.closest(".editor-field");
     const messageHelp = node(
       "p",
-      "Required when requesting changes. This message is included in the email; the private reason below is never included.",
+      "Required when requesting changes. Only this message goes in the email. The reason below stays private.",
       "help",
     );
     messageHelp.id = "applicant-message-help";
     applicantMessage.setAttribute("aria-describedby", messageHelp.id);
     messageField.append(messageHelp);
     messageField.hidden = true;
+    const confirmation = confirmNewProfile(review, profiles);
+    if (confirmation) {
+      confirmation.required = false;
+      confirmation.parentElement.hidden = true;
+    }
     const buttonLabel = () =>
       choice.value === "pending"
         ? "Reopen for review"
-        : "Record decision and email applicant";
+        : choice.value === "approved" && !profile
+          ? "Approve, create draft and email"
+          : "Record decision and email applicant";
     root.append(
       finish(
         review,
@@ -169,6 +232,7 @@ window.createMembershipUI = function ({
           id: application.id,
           revision: application.revision,
           state: values.get("review-decision"),
+          ...reviewedProfiles(confirmation, profiles),
           ...(values.get("review-decision") !== "pending"
             ? { applicant_message: applicantMessage.value }
             : {}),
@@ -178,6 +242,11 @@ window.createMembershipUI = function ({
       ),
     );
     choice.addEventListener("change", () => {
+      if (confirmation) {
+        confirmation.checked = false;
+        confirmation.required = choice.value === "approved";
+        confirmation.parentElement.hidden = !confirmation.required;
+      }
       const sends = choice.value && choice.value !== "pending";
       messageField.hidden = !sends;
       applicantMessage.required = choice.value === "changes_requested";
@@ -186,34 +255,40 @@ window.createMembershipUI = function ({
           ? "Message to applicant (required)"
           : "Message to applicant (optional)";
       recipient.textContent = sends
-        ? `${label(choice.value)} email to ${application.email}. Review the message before recording the decision.`
+        ? application.email
+          ? `Email to ${application.email}. Check the message before saving.`
+          : "This application has no email address. The decision cannot reach the applicant by email."
         : choice.value === "pending"
           ? "Reopening records a private review change. No email is sent."
           : "Choose a decision to see the email recipient.";
       review.querySelector('button[type="submit"]').textContent = buttonLabel();
     });
-    const section = node("details", null, "detail-card");
-    section.append(
-      node("summary", profile ? "Linked profile" : "Create or link a profile"),
-    );
-    section.append(
-      node(
-        "p",
-        "A profile link does not approve an application, activate membership, or publish the profile.",
-        "help",
-      ),
-    );
-    if (profile)
+    const section = node("section", null, "detail-card");
+    section.append(node("h2", "Member profile"));
+    showMatches(section, matches);
+    if (profile) {
       section.append(
-        link("Manage " + profile.name + " →", "#members/" + profile.id),
+        node("p", label(profile.publication_state) + " · " + label(profile.membership_status), "help"),
+        link("Manage " + profile.name, "#members/" + profile.id),
       );
-    else
+    } else {
       section.append(
-        link("Create a draft profile →", "#members/new/" + application.id),
+        node(
+          "p",
+          application.review_state === "approved"
+            ? "This approval has no linked profile. Create a draft from the application or link an existing profile."
+            : "Approval creates a private draft using the name, location, website and selected contribution areas. If this person already has a profile, link it before approving.",
+          "help",
+        ),
+        link("Create a draft from this application", "#members/new/" + application.id),
       );
+    }
+    const optionsPanel = node("details");
+    optionsPanel.open = profiles.length > 0;
+    optionsPanel.append(node("summary", profile ? "Change or remove link" : "Link an existing profile"));
     const linking = form(
-      "Link an existing profile",
-      "Choose an existing profile only when it represents this applicant. Original answers remain unchanged.",
+      "Profile link",
+      "Link only this applicant’s profile. Linking leaves the decision and visibility unchanged.",
     );
     const member = select(
       linking,
@@ -223,11 +298,15 @@ window.createMembershipUI = function ({
         ["", "No linked profile"],
         ...memberData.members
           .filter((m) => m.member_type === application.applicant_type)
-          .map((m) => [m.id, m.name]),
+          .map((m) => {
+            const suggested = profiles.some((match) => match.id === m.id);
+            const title = [m.name, m.location, suggested ? "Possible match" : ""].filter(Boolean);
+            return [m.id, title.join(" · ")];
+          }),
       ],
       application.member_id || "",
     );
-    section.append(
+    optionsPanel.append(
       finish(linking, "Save profile link", () => ({
         action: "link-profile",
         id: application.id,
@@ -235,9 +314,114 @@ window.createMembershipUI = function ({
         member_id: member.value || null,
       })),
     );
-    root.append(section);
+    section.append(optionsPanel);
+    root.prepend(section);
     return root;
   }
+  const steps = [
+    ["welcomed", "Welcomed", "Needs welcome"],
+    ["profile_reviewed", "Profile reviewed", "Needs profile review"],
+    ["first_contribution", "First contribution made", "Awaiting first contribution"],
+  ];
+  function onboardingFilter(tools) {
+    return select(tools, "onboarding-filter", "Onboarding", [
+      ["", "All members"],
+      ["incomplete", "Incomplete"],
+      ...steps.map(([key, , title]) => [key, title]),
+      ["complete", "Complete"],
+    ]);
+  }
+  function matchesOnboarding(member, filter) {
+    if (!filter) return true;
+    const complete = steps.every(([key]) => member[key + "_at"]);
+    if (filter === "complete") return complete;
+    if (filter === "incomplete") return !complete;
+    return !member[filter + "_at"];
+  }
+  function onboardingProgress(member) {
+    const done = steps.filter(([key]) => member[key + "_at"]).length;
+    const summary = node("span", `Onboarding ${done}/${steps.length}`, "onboarding-progress");
+    const meter = node("progress");
+    meter.max = steps.length;
+    meter.value = done;
+    meter.setAttribute("aria-hidden", "true");
+    summary.append(meter);
+    return summary;
+  }
+  function onboarding(member, onSaved) {
+    const el = form(
+      "Onboarding",
+      "Steps update when the approval email is delivered, the profile is published or a contribution appears in the library. Only the council can see this checklist. Manual corrections stay in place.",
+    );
+    el.classList.add("onboarding");
+    const controls = steps.map(([key, title]) => {
+      const caption = node("label");
+      const box = node("input");
+      box.name = key;
+      box.type = "checkbox";
+      box.checked = !!member[key + "_at"];
+      const recorded = node("span", null, "help");
+      caption.append(box, node("span", title), recorded);
+      el.append(caption);
+      return { key, box, recorded };
+    });
+    const actions = node("div", null, "onboarding-actions");
+    const save = node("button", "Save checklist");
+    save.type = "submit";
+    const status = node("span", "", "help");
+    status.setAttribute("role", "status");
+    actions.append(save, status);
+    el.append(actions);
+
+    const submit = window.createMembershipSubmission();
+    function sync() {
+      let dirty = false;
+      for (const { key, box, recorded } of controls) {
+        const stamp = member[key + "_at"];
+        const changed = box.checked !== !!stamp;
+        if (changed) dirty = true;
+        recorded.textContent = changed ? "Unsaved" : stamp ? "Recorded " + date(stamp) : "";
+      }
+      save.disabled = !dirty;
+    }
+    sync();
+    el.addEventListener("change", () => {
+      status.replaceChildren();
+      sync();
+    });
+    el.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (save.disabled) return;
+      el.setAttribute("aria-busy", "true");
+      const { uncertain } = await submit(
+        () => ({
+          action: "set-onboarding",
+          request_id: crypto.randomUUID(),
+          id: member.id,
+          revision: member.revision,
+          ...Object.fromEntries(controls.map(({ key, box }) => [key, box.checked])),
+        }),
+        (body) => performWrite(el, body, (result) => {
+          const change = result.event;
+          Object.assign(member, change.changes.after, {
+            revision: result.revision,
+            updated_at: change.created_at,
+          });
+          status.textContent = "Checklist saved.";
+          onSaved(change);
+        }),
+      );
+      el.removeAttribute("aria-busy");
+      if (!el.isConnected) return;
+      for (const { box } of controls) box.disabled = uncertain;
+      save.textContent = uncertain ? "Retry previous save" : "Save checklist";
+      if (uncertain) {
+        status.append(" We couldn’t confirm this update. Retry to check the same save.");
+      } else sync();
+    });
+    return el;
+  }
+
   function history(events) {
     const root = node("section", null, "detail-card");
     root.append(node("h2", "Profile and membership history"));
@@ -274,7 +458,15 @@ window.createMembershipUI = function ({
             "state-summary",
           ),
         );
-      else if (changes?.after?.profile) {
+      else if (event.event_type === "onboarding_changed") {
+        const list = node("ul");
+        for (const [key, title] of steps) {
+          const field = key + "_at";
+          if (changes.before[field] !== changes.after[field])
+            list.append(node("li", title + (changes.after[field] ? " · Checked" : " · Unchecked")));
+        }
+        root.append(list);
+      } else if (changes?.after?.profile) {
         const before = changes.before?.profile || {},
           after = changes.after.profile;
         const list = node("ul");
@@ -311,19 +503,25 @@ window.createMembershipUI = function ({
     }
     return root;
   }
-  function editor(member, data, application, currentOrganizations) {
+  function editor(member, data, source, currentOrganizations) {
+    const application = source?.application;
+    const defaults = member || source?.draft;
     const el = form(
       member ? "Edit curated profile" : "Create a draft profile",
       member?.publication_state === "published"
         ? "This profile is public. Saving changes updates its public fields immediately. Membership standing stays unchanged."
-        : "Curate only the information intended for the public profile. Saving keeps it unpublished; approval and membership standing are separate.",
+        : "Only enter information suitable for a public profile. Saving keeps this profile private. Publish it separately when ready.",
     );
+    const matches = source?.matches || [];
+    const profiles = matches.filter((match) => match.kind === "profile");
+    showMatches(el, matches);
+    const confirmation = confirmNewProfile(el, profiles);
     const fields = {};
     fields.name = control(
       el,
       "profile-name",
       "Profile name (required)",
-      member?.name || application?.display_name || "",
+      defaults?.name || application?.display_name || "",
       { max: 200, required: true },
     );
     const type = select(
@@ -341,7 +539,7 @@ window.createMembershipUI = function ({
       el.append(
         node(
           "p",
-          "Member type is fixed to preserve identity and relationships.",
+          "Member type stays fixed to preserve existing links.",
           "help",
         ),
       );
@@ -358,7 +556,7 @@ window.createMembershipUI = function ({
         el,
         "profile-" + key,
         title,
-        Array.isArray(member?.[key]) ? member[key].join(", ") : member?.[key],
+        Array.isArray(defaults?.[key]) ? defaults[key].join(", ") : defaults?.[key],
         { max, multiline },
       );
       if (["website", "avatar"].includes(key)) {
@@ -427,6 +625,7 @@ window.createMembershipUI = function ({
         return {
           action: "save-profile",
           payload,
+          ...reviewedProfiles(confirmation, profiles),
           ...(member ? { id: member.id, revision: member.revision } : {}),
           ...(application
             ? {
@@ -452,7 +651,7 @@ window.createMembershipUI = function ({
       standing ? "Membership standing" : "Profile visibility",
       standing
         ? "Record standing independently. This does not approve an application or hide a public profile."
-        : "Published profiles appear on the website. Draft and hidden profiles stay private. Changing visibility does not change membership standing.",
+        : "Publishing shows this profile on the website and records profile review. Hiding it keeps the review date. Membership standing stays unchanged.",
     );
     el.append(node("p", "Current: " + label(member[key]), "state-summary"));
     const choice = select(
@@ -476,22 +675,36 @@ window.createMembershipUI = function ({
       }),
     );
   }
-  function renderMember(root, detail, data, application) {
+  function renderMember(root, detail, data, source) {
+    const application = source?.application;
     const member = detail?.member;
-    root.append(link("← Back to members", "#members"));
+    root.append(
+      application
+        ? link("Back to application", "#applications/" + application.id)
+        : link("Back to members", "#members"),
+    );
+    let events;
     if (member) {
+      events = history(detail.history);
+      const revision = node("dd", member.revision);
       const summary = node("dl", null, "member-facts detail-card");
       for (const [title, value] of [
         ["Member type", label(member.member_type)],
         ["Membership standing", label(member.membership_status)],
         ["Profile visibility", label(member.publication_state)],
-        ["Revision", member.revision],
+        ["Revision", revision],
       ]) {
         const fact = node("div");
-        fact.append(node("dt", title), node("dd", value));
+        fact.append(node("dt", title), value === revision ? revision : node("dd", value));
         summary.append(fact);
       }
-      root.append(summary);
+      root.append(summary, onboarding(member, (change) => {
+        revision.textContent = member.revision;
+        detail.history.push(change);
+        const updated = history(detail.history);
+        events.replaceWith(updated);
+        events = updated;
+      }));
       const controls = node("div", null, "membership-state-grid");
       controls.append(
         stateForm(member, "membership"),
@@ -504,12 +717,12 @@ window.createMembershipUI = function ({
           "p",
           "Creating a profile for " +
             application.display_name +
-            ". This will link the draft to that application.",
+            ". Check the prefilled details before saving. Contact details and written answers stay in the application.",
           "help",
         ),
       );
-    root.append(editor(member, data, application, detail?.organizations || []));
-    if (member) root.append(history(detail.history));
+    root.append(editor(member, data, source, detail?.organizations || []));
+    if (events) root.append(events);
   }
-  return { applicationControls, renderMember };
+  return { applicationControls, renderMember, onboarding, onboardingFilter, matchesOnboarding, onboardingProgress };
 };

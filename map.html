@@ -659,15 +659,22 @@ body[data-page="map"] .btn:hover {
 .rc-modal {
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  background: transparent;
+  color: inherit;
+  border: 0;
   display: none;
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
 }
-.rc-modal.open {
+.rc-modal[open] {
   display: flex;
 }
+.rc-modal::backdrop { background: transparent; }
 .rc-modal-backdrop {
   position: absolute;
   inset: 0;
@@ -683,6 +690,7 @@ body[data-page="map"] .btn:hover {
   width: 100%;
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
+  overflow-wrap: anywhere;
   padding: 2.4rem 2.4rem 2.4rem;
   z-index: 1;
   animation: rc-modal-rise 0.25s ease-out;
@@ -712,6 +720,9 @@ body[data-page="map"] .btn:hover {
   padding: 0;
 }
 .rc-modal-close:hover { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .rc-modal-backdrop, .rc-modal-panel { animation: none; }
+}
 
 /* Modal content — card detail flavor */
 .rc-modal-content .modal-eyebrow {
@@ -1036,7 +1047,7 @@ body.rc-modal-locked { overflow: hidden; }
 
   <script>
     // ══════════════════════════════════════════════════════════════════════
-    //  COMMONS LIBRARY — fetch contributions from Notion via /api/contributions
+    //  COMMONS LIBRARY — published contributions from /api/contributions
     //  Loading, empty, and failed reads are distinct; failures can be retried.
     // ══════════════════════════════════════════════════════════════════════
     (function () {
@@ -1068,8 +1079,8 @@ body.rc-modal-locked { overflow: hidden; }
         var stage = STAGE_TO_DATA[c.stage] || "seed";
         var contributorsHtml = (c.contributors || [])
           .map(function (p) {
-            return '<button type="button" class="contributor-link" data-name="' +
-              escapeHtml(p.name) + '">' + escapeHtml(p.name) + "</button>";
+            return '<button type="button" class="contributor-link" data-member-id="' +
+              escapeHtml(p.id) + '">' + escapeHtml(p.name) + "</button>";
           })
           .join(", ") || "None listed";
 
@@ -1248,6 +1259,7 @@ body.rc-modal-locked { overflow: hidden; }
           color: FOCUS_TO_COLOR[primaryFocus] || "forest",
           role: tags.join(", "),
           tags: tags,
+          website: RegenData.memberWebsite(m.website),
           location: (m.location || "").trim()
         };
       });
@@ -1284,6 +1296,7 @@ body.rc-modal-locked { overflow: hidden; }
           role: d.role,
           tags: d.tags,
           location: d.location,
+          website: d.website,
           r: r,
           x: cx + Math.cos(angle) * spread + (Math.random() - 0.5) * 60,
           y: cy + Math.sin(angle) * spread + (Math.random() - 0.5) * 40,
@@ -1300,7 +1313,17 @@ body.rc-modal-locked { overflow: hidden; }
       }
     }
 
-    var graphStatus = document.getElementById("ecosystem-status");
+    // Contributor names can repeat. Both entry points use the same published
+    // record, even when the library finishes loading before the ecosystem.
+    let memberStatus = "loading";
+    document.addEventListener("click", function (event) {
+      const button = event.target.closest(".contributor-link");
+      if (!button) return;
+      const id = button.dataset.memberId;
+      const name = button.textContent.trim();
+      window.openProfileModal(name, nodeMap[id], memberStatus, id);
+    });
+    const graphStatus = document.getElementById("ecosystem-status");
     var graphRetry = document.getElementById("ecosystem-retry");
     var loadGraph = RegenData.createListLoader("/api/members", "members", function (state) {
       wrap.hidden = state.status !== "ready";
@@ -1309,11 +1332,16 @@ body.rc-modal-locked { overflow: hidden; }
         : state.status === "empty" ? "No members are published yet. Check back soon."
         : state.status === "error" ? "We couldn't load the ecosystem. Please try again."
         : state.items.length + (state.items.length === 1 ? " member in the ecosystem." : " members in the ecosystem.");
+      memberStatus = state.status;
       var built = buildGraphFromMembers(state.items);
       nodeData = built.nodes;
       edgeData = built.edges;
       if (!wrap.hidden) resize();
       initGraph();
+      const pending = document.querySelector("#rc-modal[open] [data-loading-member]");
+      if (pending && memberStatus !== "loading") {
+        window.openProfileModal(pending.textContent, nodeMap[pending.dataset.loadingMember], memberStatus);
+      }
     });
     graphRetry.addEventListener("click", function () {
       loadGraph();
@@ -1514,7 +1542,7 @@ body.rc-modal-locked { overflow: hidden; }
       var my = e.clientY - rect.top;
       var hit = getNodeAt(mx, my);
       if (hit && typeof window.openProfileModal === "function") {
-        window.openProfileModal(hit.label, { role: hit.role, kind: hit.type });
+        window.openProfileModal(hit.label, hit, memberStatus);
       }
     });
 
@@ -1653,13 +1681,13 @@ body.rc-modal-locked { overflow: hidden; }
   </script>
 
   <!-- ═══ Shared modal (library cards · ecosystem profile) ═══ -->
-  <div class="rc-modal" id="rc-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="rc-modal-title">
+  <dialog class="rc-modal" id="rc-modal" aria-labelledby="rc-modal-title">
     <div class="rc-modal-backdrop" data-modal-close></div>
     <div class="rc-modal-panel" role="document">
       <button class="rc-modal-close" data-modal-close aria-label="Close">&times;</button>
       <div class="rc-modal-content" id="rc-modal-content"></div>
     </div>
-  </div>
+  </dialog>
 
 </body>
 </html>

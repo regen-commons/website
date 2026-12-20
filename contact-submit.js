@@ -49,15 +49,14 @@ export function attachContactForm({ form, status, readPayload, messages }) {
         signal: AbortSignal.timeout(15000),
       });
       const result = await response.json();
-      if (!response.ok || result.ok !== true)
-        throw new Error(result.error || "unconfirmed_save");
+      if (!response.ok || result.ok !== true) throw new Error(result.error || "unconfirmed_save");
       saved = true;
       status.textContent = messages.saved;
     } catch (error) {
       status.textContent =
         error.message === "rate_limited"
           ? messages.rateLimited
-          : "We couldn’t confirm the save. Your message is still here; please try again.";
+          : "We couldn’t confirm the save. Your message is still here. Please try again.";
     } finally {
       busy = false;
       controls.forEach((control) => (control.disabled = false));
@@ -65,4 +64,6 @@ export function attachContactForm({ form, status, readPayload, messages }) {
       form.removeAttribute("aria-busy");
     }
   });
+  // Keep the button disabled until this private JSON submission handler is ready.
+  submit.disabled = false;
 }

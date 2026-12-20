@@ -226,6 +226,7 @@ export function createStewardFixtures({
       return "manual_review_required";
     return null;
   }
+  const mail = new Map();
   const membership = membershipFixtures({
     members,
     applications,
@@ -266,6 +267,54 @@ export function createStewardFixtures({
       if (!user?.active) throw new AdminError(403, "steward_required");
       return { id: user.id, email: user.email };
     },
+    async councilMail(token, p) {
+      const actor = await this.authorize(token);
+      if (p.op === "list")
+        return {
+          ready: true,
+          audience: applications
+            .filter(
+              (a) =>
+                a.applicant_type === "individual" &&
+                ["approved", "legacy_active"].includes(a.review_state) &&
+                !["paused", "ended"].includes(
+                  members.find((m) => m.id === a.member_id)?.membership_status
+                )
+            )
+            .map((a) => {
+              const member = members.find((m) => m.id === a.member_id);
+              const missing = member ? ["welcomed", "profile_reviewed", "first_contribution"]
+                .filter((key) => !member[key + "_at"]) : [];
+              const filters = missing.length ? ["all", "incomplete", ...missing] : ["all"];
+              return { id: a.id, name: a.display_name, filters };
+            }),
+          items: [...mail.values()].filter((item) => item.author === actor.id).reverse(),
+        };
+      const old = mail.get(p.id);
+      if (
+        (old?.revision ?? 0) !== p.revision ||
+        (old && (old.author !== actor.id || !["draft", "scheduled"].includes(old.state))) ||
+        (p.op === "cancel" && old?.state !== "scheduled")
+      )
+        throw new AdminError(409, "revision_conflict");
+      if (p.op !== "cancel" && !p.audience_filter && old?.audience_filter && old.audience_filter !== "all")
+        throw new AdminError(400, "invalid_mail_filter");
+      if (p.op === "schedule" && p.audience_filter && p.audience_filter !== "all") {
+        const { audience } = await this.councilMail(token, { op: "list" });
+        if (!audience.some((a) => a.filters.includes(p.audience_filter) && !p.excluded.includes(a.id)))
+          throw new AdminError(409, "mail_no_recipients");
+      }
+      mail.set(p.id, {
+        ...(p.op === "cancel" ? old : { ...p, audience_filter: p.audience_filter || "all" }),
+        author: actor.id,
+        revision: p.revision + 1,
+        state: { schedule: "scheduled", cancel: "cancelled", draft: "draft", test: "simulated" }[
+          p.op
+        ],
+        test: p.op === "test",
+      });
+      return { ok: true };
+    },
     async signOut(token) {
       sessions.delete(token);
     },
@@ -294,6 +343,7 @@ export function createStewardFixtures({
       if (!application) throw new AdminError(404, "application_not_found");
       return structuredClone({
         application,
+        matches: membership.profileMatches(application),
         profile:
           members.find((row) => row.id === application.member_id) || null,
         history: [
@@ -522,6 +572,11 @@ export function createStewardFixtures({
       if (item.publication_state !== body.state) {
         item.publication_state = body.state;
         item.revision++;
+        if (body.resource === "contributions" && body.state === "published") {
+          for (const credit of relationships.contributionMembers)
+            if (credit.contribution_id === item.id)
+              membership.creditContribution(item, credit.member_id, actor.id);
+        }
         events.push({
           id: randomUUID(),
           resource: body.resource,
@@ -575,16 +630,17 @@ export function createStewardFixtures({
       }
       const { contributor_ids, ...fields } = body.payload;
       Object.assign(item, fields, { revision: item.revision + 1 });
-      relationships.contributionMembers =
-        relationships.contributionMembers.filter(
-          (r) => r.contribution_id !== item.id,
-        );
-      contributor_ids.forEach((id) =>
-        relationships.contributionMembers.push({
-          contribution_id: item.id,
-          member_id: id,
-        }),
+      const previous = new Set(relationships.contributionMembers
+        .filter((credit) => credit.contribution_id === item.id)
+        .map((credit) => credit.member_id));
+      relationships.contributionMembers = relationships.contributionMembers.filter(
+        (credit) => credit.contribution_id !== item.id || contributor_ids.includes(credit.member_id),
       );
+      for (const id of new Set(contributor_ids)) {
+        if (previous.has(id)) continue;
+        relationships.contributionMembers.push({ contribution_id: item.id, member_id: id });
+        membership.creditContribution(item, id, actor.id);
+      }
       events.push({
         id: randomUUID(),
         resource: "contributions",

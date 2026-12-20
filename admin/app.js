@@ -2,6 +2,11 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const messages = {
+    mail_permission_required: "You need council email permission to use Communications.",
+    invalid_mail: "Check the subject and message. Choose a future time to schedule an email.",
+    invalid_mail_filter: "Reload Communications and check the audience before saving.",
+    mail_no_recipients: "No recipients still match. Refresh Communications and review your audience.",
+    mail_offline: "The email worker is offline. Save a draft and try again later.",
     invalid_code:
       "That code is invalid or expired. Check the code, or request a new one.",
     invalid_email: "Enter a valid email address.",
@@ -13,10 +18,13 @@
       "Steward sign-in is not configured yet. Contact the project administrator.",
     revision_conflict:
       "Someone changed this record. Reload to see the latest revision before trying again.",
+    profile_review_required:
+      "The possible profile matches have changed. Reload to review them before creating a draft.",
     request_conflict:
       "This request was already saved with different content. Reload the record before making another change.",
     invalid_membership_command:
       "Check the private reason, applicant message, selected state, and profile fields.",
+    onboarding_unchanged: "No checklist changes to save.",
     invalid_applicant_message:
       "Add a message when requesting changes. Applicant messages must be 4,000 characters or fewer.",
     decision_superseded:
@@ -182,7 +190,7 @@
             }
           : {}),
         signal: AbortSignal.timeout(
-          body?.action === "retry-email" ? 45000 : 15000,
+          ["retry-email", "review-application"].includes(body?.action) ? 45000 : 15000,
         ),
       },
     );
@@ -199,6 +207,7 @@
   }
   function clearPrivateData() {
     generation++;
+    $("member-list").querySelector("dialog[open]")?.close();
     for (const id of [
       "application-list",
       "member-list",
@@ -207,6 +216,7 @@
       "load-message",
       "content-management",
       "messages",
+      "communications",
     ])
       $(id).replaceChildren();
     $("retry").hidden = true;
@@ -311,7 +321,7 @@
   }
   $("sign-out").addEventListener("click", signOut);
   $("retry-sign-out").addEventListener("click", signOut);
-  function profileCard(profile) {
+  function profileCard(profile, checklist) {
     const card = node("article", null, "profile-card");
     card.append(
       node("span", label(profile.publication_state), "badge"),
@@ -322,6 +332,7 @@
         "muted",
       ),
     );
+    if (checklist) card.append(checklist);
     card.append(
       node(
         "p",
@@ -329,6 +340,7 @@
         "profile-summary",
       ),
     );
+    if (profile.vision) card.append(node("h3", "Vision"), node("p", profile.vision));
     const tags = node("div");
     for (const tag of [...profile.focus_areas, ...profile.contribution_areas])
       tags.append(node("span", tag, "tag"));
@@ -337,7 +349,8 @@
       try {
         const url = new URL(profile.website);
         if (["https:", "http:"].includes(url.protocol)) {
-          const website = link("Visit website ↗", url.href);
+          const website = link("Visit website (new tab)", url.href);
+          website.target = "_blank";
           website.rel = "noreferrer noopener";
           const paragraph = node("p");
           paragraph.append(website);
@@ -376,11 +389,16 @@
         node("span", date(application.submitted_at)),
         node(
           "p",
-          application.nominator
-            ? `Nominated by ${application.nominator}`
-            : "No nominator recorded",
+          application.nominator ? `Nominated by ${application.nominator}` : "",
         ),
       );
+      if (application.review_state === "approved") {
+        identity.append(
+          application.member_id
+            ? link("Manage profile", "#members/" + application.member_id)
+            : link("Create missing draft", "#members/new/" + application.id),
+        );
+      }
       row.append(
         identity,
         node("span", label(application.review_state), "badge"),
@@ -401,6 +419,9 @@
     $("next").disabled = offset + data.applications.length >= data.total;
   }
   const answerLabels = {
+    "preferred-contact": "Other contact method",
+    telegram: "Telegram",
+    "contribution-area-other": "Other contribution area",
     "regen-relationship": "Relationship to regenerative work",
     "values-resonance": "Alignment with core values",
     "meaningful-participation": "Meaningful participation",
@@ -645,7 +666,7 @@
         if (body) heading.focus();
       } catch (error) {
         if (current !== generation || !signedIn) return;
-        if ([401, 403].includes(error.status)) {
+        if ([401, 403].includes(error.status) && error.code !== "mail_permission_required") {
           showLogin(error.message);
           $("email").focus();
           return;
@@ -666,14 +687,13 @@
     update();
     return card;
   }
-  function renderDetail({ application, profile, history }, memberData) {
+  function renderDetail({ application, profile, history, matches }, memberData) {
     $("view-title").textContent = application.display_name;
     $("view-description").textContent =
-      `${label(application.applicant_type)} · Submitted ${date(application.submitted_at)} · Revision ${application.revision}`;
-    $("detail").append(
-      link("← Back to membership requests", "#applications"),
-      membershipUI.applicationControls({ application, profile }, memberData),
-    );
+      `${label(application.review_state)} · ${label(application.applicant_type)} · ${date(application.submitted_at)} · Revision ${application.revision}`;
+    const shortcut = node("button", "Profile and decision", "text-button review-shortcut");
+    shortcut.type = "button";
+    $("detail").append(link("Back to membership requests", "#applications"), shortcut);
     const grid = node("div", null, "detail-grid application-grid"),
       privateColumn = node("div", null, "application-answers"),
       publicColumn = node("div", null, "application-profile");
@@ -683,20 +703,17 @@
       node("h2", "Original application"),
     );
     const list = node("dl");
-    for (const [key, value] of Object.entries({
-      Email: application.email,
-      "Review state": label(application.review_state),
-      ...application.original_answers,
-    })) {
-      list.append(
-        node("dt", answerLabels[key] || label(key.replaceAll("-", " "))),
-        node(
-          "dd",
-          typeof value === "object"
-            ? JSON.stringify(value, null, 2)
-            : String(value ?? "Not provided"),
-        ),
-      );
+    list.append(node("dt", "Email"), node("dd", application.email || "Not provided"));
+    for (const [key, value] of Object.entries(application.original_answers)) {
+      if (key === "email" && value === application.email) continue;
+      if (key === "full-name" && value === application.display_name) continue;
+      if (key === "applicant-type" && value === application.applicant_type) continue;
+      if (value === null || value === "" || (Array.isArray(value) && !value.length)) continue;
+      const title = Object.hasOwn(answerLabels, key) ? answerLabels[key] : label(key.replaceAll("-", " "));
+      const answer = Array.isArray(value)
+        ? value.map((v) => key === "contribution-area" ? label(String(v).replaceAll("-", " ")) : v).join(", ")
+        : typeof value === "object" ? JSON.stringify(value, null, 2) : String(value);
+      list.append(node("dt", title), node("dd", answer));
     }
     answers.append(
       list,
@@ -706,8 +723,8 @@
         "help",
       ),
     );
-    const events = node("section", null, "detail-card");
-    events.append(node("h2", "Record history"));
+    const events = node("details", null, "detail-card");
+    events.append(node("summary", "Record history (" + history.length + ")"));
     if (!history.length)
       events.append(node("p", "No review events have been recorded.", "muted"));
     for (const event of history)
@@ -725,7 +742,7 @@
               node("p", event.applicant_message, "applicant-message"),
             ]
           : []),
-        ...(event.event_type === "profile_linked" && event.changes
+        ...(["approved", "profile_linked"].includes(event.event_type) && event.changes
           ? [
               node(
                 "p",
@@ -741,39 +758,72 @@
           : []),
       );
     privateColumn.append(answers, events);
-    publicColumn.append(
-      node("p", "Public-profile preview", "eyebrow"),
-      node(
-        "p",
-        "Only separately curated profile fields appear here. Previewing a profile does not publish it or accept the application.",
-        "help",
-      ),
-    );
-    if (profile) publicColumn.append(profileCard(profile));
-    else
-      publicColumn.append(
-        node(
-          "p",
-          "No curated profile has been linked yet. Private answers are not copied into a public profile automatically.",
-          "empty",
-        ),
-      );
-    grid.append(emailDeliveryCard(application), privateColumn, publicColumn);
+    const controls = membershipUI.applicationControls({ application, profile, matches }, memberData);
+    controls.tabIndex = -1;
+    shortcut.addEventListener("click", () => {
+      controls.focus({ preventScroll: true });
+      controls.scrollIntoView({ block: "start" });
+    });
+    publicColumn.append(controls);
+    if (profile) {
+      const preview = node("details", null, "detail-card");
+      preview.append(node("summary", "Profile preview"), profileCard(profile));
+      publicColumn.append(preview);
+    }
+    publicColumn.append(emailDeliveryCard(application));
+    grid.append(privateColumn, publicColumn);
     $("detail").append(grid);
   }
   function renderMembers(data) {
-    $("member-list").append(link("Create a draft profile →", "#members/new"));
-    if (!data.members.length)
-      $("member-list").append(node("p", "No curated members yet.", "empty"));
-    for (const member of data.members) {
-      const card = profileCard(member);
-      card.append(
-        node(
-          "p",
-          "Membership standing: " + label(member.membership_status),
-          "state-summary",
-        ),
-        link("Manage profile →", "#members/" + member.id),
+    const root = $("member-list");
+    const tools = node("div", null, "filters");
+    const search = control(tools, "member-search", "Search members", "");
+    search.autocomplete = "off";
+    search.type = "search";
+    search.placeholder = "Name or location";
+    search.closest(".editor-field").classList.add("search-field");
+    const onboarding = membershipUI.onboardingFilter(tools);
+    const caption = node("div", null, "directory-caption");
+    const count = node("span", null, "muted");
+    count.setAttribute("role", "status");
+    const list = node("div");
+    const dialog = node("dialog", null, "member-dialog");
+    dialog.setAttribute("aria-labelledby", "member-dialog-name");
+    let changedMember = null;
+    const saving = () => dialog.querySelector('.onboarding[aria-busy="true"]');
+    dialog.addEventListener("cancel", (event) => {
+      if (saving()) event.preventDefault();
+    });
+    dialog.addEventListener("close", () => {
+      if (dialog.open || !dialog.isConnected) return;
+      dialog.replaceChildren();
+      if (changedMember) {
+        filterMembers(changedMember);
+        changedMember = null;
+      }
+    });
+    caption.append(count, link("Create a draft profile", "#members/new"));
+    root.append(tools, caption, list, dialog);
+
+    function showMember(member) {
+      const actions = node("div", null, "dialog-actions");
+      const close = node("button", "Close", "secondary");
+      close.type = "button";
+      close.autofocus = true;
+      close.addEventListener("click", () => {
+        if (!saving()) dialog.close();
+      });
+      const manage = link("Manage profile", "#members/" + member.id);
+      manage.addEventListener("click", (event) => {
+        if (saving()) event.preventDefault();
+      });
+      actions.append(manage, close);
+      const card = profileCard(member, membershipUI.onboarding(member, () => {
+        changedMember = member;
+      }));
+      card.querySelector("h2").id = "member-dialog-name";
+      card.querySelector(".badge").before(
+        node("span", label(member.membership_status), "badge"),
       );
       const affiliations = data.affiliations
         .filter((item) => item.member_id === member.id)
@@ -802,8 +852,48 @@
             `${contribution.title} · ${label(contribution.publication_state)}`,
           ),
         );
-      $("member-list").append(card);
+      dialog.replaceChildren(actions, card);
+      dialog.showModal();
     }
+
+    const members = data.members.slice().sort((a, b) => a.name.localeCompare(b.name));
+    function filterMembers(restoreFocus) {
+      const query = search.value.trim().toLowerCase();
+      const matches = members.filter((member) =>
+        membershipUI.matchesOnboarding(member, onboarding.value) &&
+        [member.name, member.location].some((value) => (value || "").toLowerCase().includes(query)),
+      );
+      list.replaceChildren();
+      count.textContent = query || onboarding.value
+        ? `${matches.length} of ${members.length} profiles`
+        : `${members.length} member ${members.length === 1 ? "profile" : "profiles"}`;
+      if (!matches.length)
+        list.append(node("p", members.length ? "No matching members. Try another search or onboarding filter." : "No member profiles yet.", "empty"));
+      let focusTarget = onboarding;
+      for (const member of matches) {
+        const row = node("button", null, "member-row");
+        if (member === restoreFocus) focusTarget = row;
+        row.type = "button";
+        row.setAttribute("aria-haspopup", "dialog");
+        const identity = node("span", null, "member-identity");
+        identity.append(
+          node("strong", member.name),
+          node("span", [label(member.member_type), member.location].filter(Boolean).join(" · "), "muted"),
+        );
+        const states = node("span", null, "member-states");
+        states.append(
+          node("span", label(member.membership_status), "badge"),
+          node("span", label(member.publication_state), "badge"),
+        );
+        row.append(identity, membershipUI.onboardingProgress(member), states, node("span", "View details", "member-open"));
+        row.addEventListener("click", () => showMember(member));
+        list.append(row);
+      }
+      if (restoreFocus) focusTarget.focus({ preventScroll: focusTarget !== onboarding });
+    }
+    search.addEventListener("input", () => filterMembers());
+    onboarding.addEventListener("change", () => filterMembers());
+    filterMembers();
   }
   const contentFilters = {
     seeds: { search: "", state: "", offset: 0 },
@@ -842,7 +932,7 @@
       return { ok: true };
     } catch (error) {
       if (current !== generation || !signedIn) return;
-      if ([401, 403].includes(error.status)) {
+      if ([401, 403].includes(error.status) && error.code !== "mail_permission_required") {
         showLogin(error.message);
         $("email").focus();
         return;
@@ -850,7 +940,7 @@
       status.textContent = error.status
         ? error.message
         : "We couldn’t confirm this save. Keep this form open and retry, or check the list before creating another entry.";
-      if (["revision_conflict", "request_conflict"].includes(error.code)) {
+      if (["revision_conflict", "request_conflict", "profile_review_required"].includes(error.code)) {
         const reload = node("button", "Reload latest revision", "secondary");
         reload.type = "button";
         reload.addEventListener("click", loadView);
@@ -984,7 +1074,7 @@
     fieldset.append(
       node(
         "p",
-        "Only published members are attributed on the public library.",
+        "A published entry records each contributor’s first contribution. Only published profiles appear in the public credits.",
         "help",
       ),
     );
@@ -1138,6 +1228,261 @@
     performWrite,
     loadView,
   });
+  function renderMail({ ready, audience, items }) {
+    const root = $("communications");
+    const filters = new Map([
+      ["all", "All eligible members"],
+      ["incomplete", "Any incomplete step"],
+      ["welcomed", "Needs welcome"],
+      ["profile_reviewed", "Needs profile review"],
+      ["first_contribution", "Awaiting first contribution"],
+    ]);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const when = (value) =>
+      new Date(value).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
+    function button(title, click, primary = false) {
+      const b = node("button", title, primary ? "" : "secondary");
+      b.type = "button";
+      b.addEventListener("click", click);
+      return b;
+    }
+    function compose(item = {}) {
+      root.replaceChildren();
+      if (!ready) root.append(offline());
+      const form = node("form", null, "detail-card");
+      const id = item.id || crypto.randomUUID();
+      const revision = item.revision || 0;
+      const subject = control(form, "subject", "Subject", item.subject, {
+        required: true,
+        max: 160,
+      });
+      const body = control(form, "body", "Message (plain text)", item.body, {
+        required: true,
+        multiline: true,
+        max: 6000,
+      });
+      body.rows = 10;
+      const filter = node("select");
+      filter.id = "mail-onboarding";
+      const caption = node("label", "Onboarding filter");
+      caption.htmlFor = filter.id;
+      for (const [key, title] of filters) filter.add(new Option(title, key));
+      filter.value = item.audience_filter ?? "all";
+      filter.required = true;
+      form.append(caption, filter, node("p",
+        "The audience updates when sending starts. Follow-ups only include members with a linked checklist.",
+        "help"));
+      const people = node("details");
+      const count = node("summary");
+      count.setAttribute("aria-live", "polite");
+      people.append(
+        count,
+        node(
+          "p",
+          "Clear a name to exclude that person, even if you switch filters."
+        )
+      );
+      const excluded = new Set(item.excluded);
+      const names = node("div");
+      people.append(names);
+      let selected = [];
+      function recount() {
+        selected = audience.filter((a) =>
+          (filter.value === "all" || a.filters?.includes(filter.value)) && !excluded.has(a.id)
+        );
+        count.textContent = selected.length + (selected.length === 1 ? " recipient now" : " recipients now");
+      }
+      function updateAudience() {
+        names.replaceChildren();
+        for (const person of audience) {
+          if (filter.value !== "all" && !person.filters?.includes(filter.value)) continue;
+          const label = node("label");
+          const box = node("input");
+          box.type = "checkbox";
+          box.checked = !excluded.has(person.id);
+          box.onchange = () => {
+            if (box.checked) excluded.delete(person.id);
+            else excluded.add(person.id);
+            recount();
+          };
+          label.append(box, document.createTextNode(" " + person.name));
+          names.append(label);
+        }
+        if (!names.childElementCount) names.append(node("p", "No members match this filter."));
+        recount();
+      }
+      filter.addEventListener("change", updateAudience);
+      updateAudience();
+      form.append(people);
+      const time = control(form, "send-at", "Send date and time (" + zone + ")");
+      time.type = "datetime-local";
+      if (item.send_at) {
+        const d = new Date(item.send_at);
+        time.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 16);
+      }
+      const actions = node("div", null, "mail-actions");
+      const preview = node("section");
+      const status = node("p");
+      status.setAttribute("role", "status");
+      const save = (op) => {
+        if (!form.reportValidity()) return;
+        const scheduled = op === "schedule";
+        const date = new Date(time.value);
+        if (scheduled && !(date.getTime() > Date.now())) {
+          status.textContent = "Choose a future date and time.";
+          time.focus();
+          return;
+        }
+        performWrite(
+          form,
+          {
+            // An older API must reject a targeted send rather than silently drop its filter.
+            action: filter.value === "all" ? "council-mail" : "council-mail-filtered",
+            audience_filter: filter.value,
+            op,
+            id: op === "test" ? crypto.randomUUID() : id,
+            revision: op === "test" ? 0 : revision,
+            subject: subject.value.trim(),
+            body: body.value.trim(),
+            send_at: scheduled ? date.toISOString() : null,
+            excluded: [...excluded],
+          },
+          () => {
+            if (op === "test")
+              status.textContent =
+                "Test queued for your sign-in email. Check the list for its status.";
+            else loadView();
+          }
+        );
+      };
+      const review = button(
+        "Preview email",
+        () => {
+          if (!form.reportValidity()) return;
+          const heading = node("h3", subject.value.trim());
+          heading.tabIndex = -1;
+          const send = button(
+            item.state === "scheduled" ? "Update schedule" : "Schedule email",
+            () => save("schedule"),
+            true
+          );
+          send.disabled = !ready || !time.value || !selected.length;
+          preview.replaceChildren(
+            heading,
+            node("p", body.value.trim(), "mail-copy"),
+            node("p", "To stop receiving council invitations, reply with “unsubscribe”."),
+            node(
+              "p",
+              time.value
+                ? when(time.value) + " · " + zone + " · " + new Date(time.value).toUTCString()
+                : "Choose a send time above to schedule."
+            ),
+            node(
+              "p",
+              filters.get(filter.value) + " · " + count.textContent + ". Eligibility, progress and exclusions are checked again when sending starts."
+            ),
+            node("p", selected.length ? selected.map((person) => person.name).join(", ") : "Change the audience to schedule this email.", "help"),
+            send
+          );
+          heading.focus();
+        },
+        true
+      );
+      const test = button("Send test to me", () => save("test"));
+      test.disabled = !ready;
+      actions.append(
+        review,
+        test,
+        button(item.state === "scheduled" ? "Move to drafts" : "Save draft", () => save("draft")),
+        button("Discard edits", () => loadView())
+      );
+      form.oninput = form.onchange = () => {
+        preview.replaceChildren();
+        status.textContent = "";
+      };
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        review.click();
+      };
+      form.append(actions, preview, status);
+      root.append(form);
+      subject.focus();
+    }
+    function offline() {
+      return node("p", messages.mail_offline);
+    }
+    if (!ready) root.append(offline());
+    root.append(
+      node(
+        "p",
+        "Approved and legacy-active individuals only. Paused and ended memberships are excluded."
+      ),
+      button("Write email", () => compose(), true),
+      button("Refresh status", () => loadView()),
+      node("h2", "Your emails")
+    );
+    if (!items.length) root.append(node("p", "No drafts or scheduled emails yet."));
+    for (const item of items) {
+      const card = node("article", null, "detail-card");
+      const details = node("details");
+      details.append(
+        node("summary", (item.test ? "Test · " : "") + item.subject),
+        node("p", item.body, "mail-copy")
+      );
+      card.append(
+        details,
+        node("p", label(item.state) + (item.send_at ? " · " + when(item.send_at) + " " + zone : ""))
+      );
+      if (!item.test) card.append(node("p", filters.get(item.audience_filter ?? "all"), "help"));
+      if (Number.isInteger(item.total))
+        card.append(
+          node(
+            "p",
+            item.accepted +
+              " of " +
+              item.total +
+              " accepted by Resend · " +
+              item.delivered +
+              " delivered · " +
+              item.bounced +
+              " bounced"
+          )
+        );
+      if (item.state === "failed")
+        card.append(
+          node("p", item.total === 0 ? "No eligible recipients remained when sending started." : "Check the audience and Resend activity before arranging another send.")
+        );
+      if (!item.test && ["draft", "scheduled"].includes(item.state)) {
+        card.append(button("Edit email", () => compose(item)));
+        if (item.state === "scheduled") {
+          const status = node("p");
+          status.setAttribute("role", "status");
+          card.append(
+            button("Cancel send", () => {
+              if (confirm("Cancel this scheduled email?"))
+                performWrite(
+                  card,
+                  {
+                    action: "council-mail",
+                    op: "cancel",
+                    id: item.id,
+                    revision: item.revision,
+                  },
+                  () => loadView()
+                );
+            }),
+            status
+          );
+        }
+      }
+      root.append(card);
+    }
+  }
   function renderMessages(data, detail) {
     const root = $("messages");
     if (detail) {
@@ -1217,12 +1562,14 @@
     const route = location.hash.slice(1),
       detailId = route.startsWith("applications/") ? route.split("/")[1] : null;
     const [resource, contentId, sourceApplicationId] = route.split("/");
+    const mail = resource === "communications";
+    $("communications").hidden = !mail;
     const inbox = resource === "messages";
     $("messages").hidden = !inbox;
     const members = resource === "members";
     const managing = ["seeds", "contributions"].includes(resource);
     $("content-management").hidden = !managing;
-    $("queue").hidden = inbox || managing || members || !!detailId;
+    $("queue").hidden = mail || inbox || managing || members || !!detailId;
     $("members").hidden = !members;
     $("detail").hidden = !detailId;
     $("pagination").hidden = true;
@@ -1242,17 +1589,18 @@
       : managing
         ? "New items publish immediately. Hide or restore them as needed."
         : members
-          ? "Individuals and organizations in the commons."
-          : "Private membership requests from individuals and organizations.";
+          ? "Select a member to update their onboarding checklist or review their profile."
+          : "Review applications and follow up with applicants.";
     for (const section of [
       "applications",
       "members",
       "seeds",
       "contributions",
       "messages",
+      "communications",
     ])
       $("nav-" + section).removeAttribute("aria-current");
-    (inbox
+    (mail ? $("nav-communications") : inbox
       ? $("nav-messages")
       : managing
         ? $("nav-" + resource)
@@ -1262,6 +1610,16 @@
     ).setAttribute("aria-current", "page");
     $("load-message").textContent = "Loading…";
     try {
+      if (mail) {
+        $("view-title").textContent = "Communications";
+        $("view-description").textContent = "Email individual members and review your previous sends.";
+        const data = await api({ resource });
+        if (current !== generation || !signedIn) return;
+        renderMail(data);
+        $("load-message").textContent = "";
+        if (focusHeading && !menuIsOpen()) $("view-title").focus();
+        return;
+      }
       if (inbox) {
         const data = await api(
           contentId
@@ -1287,7 +1645,11 @@
         if (current !== generation || !signedIn) return;
         $("member-list").className = contentId
           ? "member-detail"
-          : "member-grid";
+          : "member-directory";
+        if (source?.application.member_id) {
+          location.replace("#members/" + source.application.member_id);
+          return;
+        }
         if (contentId) {
           $("view-title").textContent =
             detail?.member.name || "Create a draft profile";
@@ -1297,7 +1659,7 @@
             $("member-list"),
             detail,
             memberData,
-            source?.application,
+            source,
           );
         } else renderMembers(memberData);
         $("load-message").textContent = "";
@@ -1337,7 +1699,7 @@
       if (focusHeading && !menuIsOpen()) $("view-title").focus();
     } catch (error) {
       if (current !== generation) return;
-      if ([401, 403].includes(error.status)) {
+      if ([401, 403].includes(error.status) && error.code !== "mail_permission_required") {
         showLogin(error.message);
         $("email").focus();
         return;
