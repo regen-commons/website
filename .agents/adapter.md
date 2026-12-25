@@ -251,7 +251,7 @@ none locally; CI is the gate.
 `.github/pull_request_template.md` (Why, Measured, Verification, Not verified). Verification names the merge tier from `.agents/merge-policy.json` and the proof that tier needs. The repository is public: no real applicant data, contact details or private captures in a PR.
 
 ### Merge
-`.agents/merge-policy.json`: merge commits only, auto-merge off. An agent merges routine and sensitive changes into `develop` itself once their proof holds (afo's decision of 18 December 2026, which is the authorization the ship skill asks for); a critical change waits for afo's go in the session. A merge into `main` is the production release and happens only when afo asks for it. Merge by hand on the reviewed head with `gh pr merge <n> --repo regen-commons/website --merge --match-head-commit <sha>`, never squash or rebase, even where GitHub still allows them.
+`.agents/merge-policy.json`: merge commits only, auto-merge off. An agent merges routine and sensitive changes into `develop` itself once their proof holds (afo's decision of 18 December 2026, which is the authorization the ship-change skill asks for); a critical change waits for afo's go in the session. A merge into `main` is the production release and happens only when afo asks for it. Merge by hand on the reviewed head with `gh pr merge <n> --repo regen-commons/website --merge --match-head-commit <sha>`, never squash or rebase, even where GitHub still allows them.
 
 ### After merge
 A merge into `develop` deploys nothing to production. When afo promotes `develop` into `main`, Vercel deploys it; afo checks the deployment, and agents send no request to the live site.
