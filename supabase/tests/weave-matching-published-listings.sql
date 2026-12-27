@@ -45,9 +45,11 @@ select pg_temp.assert_listing_match(has_function_privilege('weave_workspace_runt
 -- content_command is weave-team-content's, with one new line, as weave-retire-private-data later trimmed it of the
 -- actions sharing for matching used. The hash is of that trimmed command without the new line; before the trim it
 -- was 5923a0dc0a097363bee2b1cf9b67f6b7, the command as Platform held it on 27 November 2026.
-select pg_temp.assert_listing_match(md5(replace(pg_get_functiondef(
+-- function-search-path later changed its search_path only, so the hash reads the earlier empty path.
+select pg_temp.assert_listing_match(md5(replace(replace(pg_get_functiondef(
     'weave_workspace.content_command(uuid,uuid,text,uuid,text,text,text,jsonb)'::regprocedure),
-    E'      when ''listing_shortlist'' then result := private.weave_listing_shortlist(p_id);\n', ''))
+    E'      when ''listing_shortlist'' then result := private.weave_listing_shortlist(p_id);\n', ''),
+    'SET search_path TO ''pg_catalog'', ''pg_temp''', 'SET search_path TO '''''))
   = 'c98e3d807a861e834996ce00330c6cf8', 'content_command must be unchanged apart from listing_shortlist');
 -- The new reads take public records only: no saved card, share, draft or matching state.
 select pg_temp.assert_listing_match(pg_get_functiondef(f) !~ 'weave\.(needs|offers|initiatives)|matching_(audience|withdrawn|reviews|leads|requests)',

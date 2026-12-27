@@ -35,6 +35,11 @@ security-invoker functions. Keep necessary elevated lookups narrowly scoped in
 the private schema with a fixed search path, caller identity checks, and explicit
 execution grants; do not use elevation as a generic permission fix.
 
+Give every function `set search_path = pg_catalog, pg_temp`, never an empty path,
+including helpers that run as their caller: a security definer function may call
+them. `create or replace function` resets the setting, so repeat it there and in
+Weave candidates copied into this repository.
+
 ## Verification
 
 For schema or policy changes, extend and run

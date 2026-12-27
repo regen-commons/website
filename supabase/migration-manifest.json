@@ -206,6 +206,11 @@
       "file": "20261217004335_council_onboarding_filters.sql",
       "owner": "website",
       "sha256": "19a1d89412cc0c7d22f7f977ad2bf1a3915b0a46a3f33eca701b3696c0cc427a"
+    },
+    {
+      "file": "20261226210000_function_search_path.sql",
+      "owner": "website",
+      "sha256": "7f4515106ea556695208d82a4c698882f33d4d4db6857bda9464c57d208195b7"
     }
   ]
 }
