@@ -38,7 +38,8 @@ select pg_temp.assert_path((select array_agg(distinct who) = array['weave_index_
   'the caller''s temporary type was used with the owner''s rights: '
     || (select coalesce(string_agg(distinct who, ', '), 'fixture never ran') from public.path_fixture_ran_as));
 
--- A function that sets a search_path must name pg_temp, last. One that runs as its caller may set none,
+-- A function that sets a search_path must set exactly pg_catalog, pg_temp: the same words inside one pair
+-- of quotes name a single schema and leave pg_temp first. One that runs as its caller may set none,
 -- because it then keeps the path of whatever called it; a security definer function must set one.
 do $$
 declare
@@ -64,7 +65,7 @@ begin
         where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
   )
   select count(*) filter (where prosecdef), string_agg(name, ', ' order by name)
-    filter (where case when path is null then prosecdef else path !~ '(^|, )"?pg_temp"?$' end)
+    filter (where case when path is null then prosecdef else path <> 'pg_catalog, pg_temp' end)
   into checked, wrong
   from application_functions;
 
@@ -72,9 +73,9 @@ begin
     raise exception 'No security definer functions found: the migrations are missing, so this check proves nothing.';
   end if;
   if wrong is not null then
-    raise exception 'Functions that leave the caller''s temporary schema first: %. Write "set search_path = pg_catalog, pg_temp" instead of an empty path; "create or replace" resets the setting, so repeat it there.', wrong;
+    raise exception 'Functions without the required search_path: %. Write "set search_path = pg_catalog, pg_temp", unquoted; "create or replace" resets the setting, so repeat it there.', wrong;
   end if;
-  raise notice 'All application functions search pg_temp last (% security definer).', checked;
+  raise notice 'All application functions search pg_catalog first and pg_temp last (% security definer).', checked;
 end
 $$;
 
