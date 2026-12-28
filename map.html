@@ -475,6 +475,25 @@ body[data-page="map"] .btn:hover {
   margin: 1.8rem 0 0.8rem;
 }
 
+/* Featured tool, separate from the filterable contribution records. */
+.library-feature {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  align-items: center;
+  gap: 4rem;
+  max-width: 1110px;
+  margin: 2rem auto 3.6rem;
+  padding: 2.4rem;
+  background: var(--parchment);
+  border: 1px solid rgba(var(--copper-rgb), 0.18);
+}
+.library-feature h3 { font: 340 clamp(1.65rem, 3vw, 2.3rem)/1.15 var(--font-display); margin: 0.85rem 0 1rem; }
+.library-feature p { color: var(--ink-mid); font-size: 1.04rem; line-height: 1.65; margin-bottom: 1.3rem; }
+.library-feature a { color: var(--accent); font: 500 0.96rem var(--font-sans); text-underline-offset: 0.26em; }
+@media (max-width: 880px) {
+  .library-feature { grid-template-columns: 1fr; gap: 1.5rem; margin: 1.4rem -1rem 2.2rem; padding: 1.25rem; }
+}
+
 /* Stage legend */
 .stage-legend {
   display: grid;
@@ -872,6 +891,18 @@ body.rc-modal-locked { overflow: hidden; }
     <!-- ═══ 3. COMMONS ASSETS ═══ -->
     <section class="commons-assets" id="commons-assets">
       <h2>The Regen Commons Library</h2>
+
+      <div class="library-feature" id="weave" data-youtube-id="7LT1k5-LPHc" hidden>
+        <div>
+          <span class="mono">Featured tool</span>
+          <h3>Weave</h3>
+          <p>Describe your initiative to find funders and partners. Afolabi Aiyeloja shows how two projects can match what one needs with what the other offers.</p>
+          <a href="https://weave.regencommons.com">Explore Weave</a>
+        </div>
+        <button type="button" class="project-video" aria-label="Play Finding funding and partners with Weave, 4 minutes 17 seconds" aria-haspopup="dialog">
+          <span class="video-poster"><img src="/assets/videos/weave.webp" width="1152" height="648" loading="lazy" alt="" /></span>
+        </button>
+      </div>
 
       <!-- Stage definitions -->
       <h3 class="library-subheading">Stages of growth</h3>
@@ -1335,7 +1366,11 @@ body.rc-modal-locked { overflow: hidden; }
       var built = buildGraphFromMembers(state.items);
       nodeData = built.nodes;
       edgeData = built.edges;
-      if (!wrap.hidden) resize();
+      if (!wrap.hidden) {
+        resize();
+        // The map expands above the library when the members finish loading.
+        if (location.hash === "#weave") document.getElementById("weave").scrollIntoView({ behavior: "instant" });
+      }
       initGraph();
       const pending = document.querySelector("#rc-modal[open] [data-loading-member]");
       if (pending && memberStatus !== "loading") {

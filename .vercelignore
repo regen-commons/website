@@ -45,6 +45,11 @@
 !/assets/share/learn.png
 !/assets/share/map.png
 !/assets/share/seeds.png
+!/assets/videos/
+/assets/videos/*
+!/assets/videos/claims-engine.webp
+!/assets/videos/walkthrough.webp
+!/assets/videos/weave.webp
 !/canvas.js
 !/claims-engine.html
 !/constitution.html
