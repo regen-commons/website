@@ -369,3 +369,87 @@ test("duplicate hints are private, and approvals require review or an explicit l
   assert.equal(after.profile.publication_state, "draft");
   assert.deepEqual(after.matches, []);
 });
+
+test("private drafts survive reload, never credit members early, and only publish on review", async () => {
+  const cookie = await signIn();
+  const member = (await (await get("/api/admin?resource=members", cookie)).json()).members.find(
+    (m) => m.name === "Demo Gardener"
+  );
+  const credited = async () =>
+    (await (await get("/api/admin?resource=member&id=" + member.id, cookie)).json()).member
+      .first_contribution_at;
+  const draft = {
+    action: "save-contribution-draft",
+    request_id: randomUUID(),
+    payload: {
+      title: "Private field notes",
+      contributor_ids: [member.id],
+      capital_forms: ["Living", "Social"],
+    },
+  };
+  const send = (data) => post("/api/admin", data, cookie);
+  const list = async () => (await (await get("/api/contributions")).json()).contributions;
+  assert.equal((await post("/api/admin", draft)).status, 401);
+  const first = await (await send(draft)).json();
+  assert.ok(first.id);
+  assert.deepEqual(await (await send(draft)).json(), first);
+  assert.equal((await send({ ...draft, action: "save-contribution" })).status, 409);
+  assert.equal(
+    (
+      await send({
+        ...draft,
+        request_id: randomUUID(),
+        payload: { ...draft.payload, contributor_ids: [randomUUID()] },
+      })
+    ).status,
+    400
+  );
+  assert.ok(!(await list()).some((c) => c.id === first.id));
+  const read = async () =>
+    await (
+      await get("/api/admin?resource=content&kind=contributions&id=" + first.id, cookie)
+    ).json();
+  const saved = await read();
+  assert.equal(saved.item.draft_payload.title, draft.payload.title);
+  assert.deepEqual(saved.contributor_ids, []);
+  assert.ok(!(await credited()));
+  assert.equal(
+    (
+      await send({
+        ...first,
+        resource: "contributions",
+        action: "moderate",
+        state: "published",
+        reason: "test",
+      })
+    ).status,
+    400
+  );
+  const publish = { ...draft, ...first, request_id: randomUUID(), action: "save-contribution" };
+  const live = await (await send(publish)).json();
+  assert.equal(live.revision, 2);
+  assert.ok(await credited());
+  const revision = {
+    ...draft,
+    ...live,
+    request_id: randomUUID(),
+    payload: { title: "Next edition", contributor_ids: [] },
+  };
+  const next = await (await send(revision)).json();
+  assert.equal(next.revision, 3);
+  assert.equal((await send({ ...revision, request_id: randomUUID() })).status, 409);
+  const publicItem = (await list()).find((c) => c.id === first.id);
+  assert.equal(publicItem.title, draft.payload.title);
+  assert.equal(publicItem.contributors[0].id, member.id);
+  assert.ok(!JSON.stringify(publicItem).includes("Next edition"));
+  const result = await (
+    await send({ ...revision, ...next, action: "save-contribution", request_id: randomUUID() })
+  ).json();
+  assert.equal(result.revision, 4);
+  assert.deepEqual(
+    (await read()).history.map((e) => e.action),
+    ["draft_saved", "published", "draft_saved", "updated"]
+  );
+  assert.equal((await read()).item.draft_payload, null);
+  assert.equal((await list()).find((c) => c.id === first.id).title, "Next edition");
+});

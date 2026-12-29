@@ -402,7 +402,7 @@ export function createSupabaseProvider({
     },
     async saveContribution(token, body) {
       return result(
-        await client(token).rpc("save_contribution", {
+        await client(token).rpc(body.action === "save-contribution-draft" ? "save_contribution_draft" : "save_contribution", {
           p_id: body.id || null,
           p_revision: body.revision || null,
           p_payload: body.payload,

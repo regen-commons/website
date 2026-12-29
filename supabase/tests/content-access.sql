@@ -88,9 +88,45 @@ set local role anon;
 select public.notification_work('synthetic-intake-secret',null,null,null,null);
 reset role;
 select pg_temp.assert_true((select status='needs_review' from private.notification_jobs where channel='telegram'),'uncertain Telegram send retried');
+-- Saved drafts are steward-only. Moderation cannot release a draft.
+reset role;
+set local request.jwt.claims='{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"92000000-0000-4000-8000-000000000001"}';
+set local role authenticated;
+do $$
+declare
+  req uuid:=gen_random_uuid();
+  cmd jsonb:='{"title":"Private entry","tags":[],"capital_forms":["Social"],"contributor_ids":["93000000-0000-4000-8000-000000000001"]}';
+  result jsonb; cid uuid;
+begin
+  result:=public.save_contribution_draft(null,null,cmd,req);
+  cid:=(result->>'id')::uuid;
+  perform pg_temp.assert_true(result=public.save_contribution_draft(null,null,cmd,req),'draft replay duplicated');
+  perform pg_temp.assert_true((select publication_state='draft' from public.contributions where id=cid),'draft leaked');
+  perform pg_temp.assert_true(not exists(select 1 from public.contribution_members where contribution_id=cid),'early credit');
+  begin perform public.moderate_content('contributions',cid,1,'published','invalid'); raise exception 'moderation released draft'; exception when sqlstate 'PT400' then null; end;
+  perform public.save_contribution(cid,1,cmd,gen_random_uuid());
+  perform pg_temp.assert_true(exists(select 1 from public.contribution_members where contribution_id=cid),'missing credit');
+  perform public.save_contribution_draft(cid,2,cmd||'{"title":"Unreleased","contributor_ids":[]}',gen_random_uuid());
+  perform pg_temp.assert_true((select title='Private entry' and draft_payload->>'title'='Unreleased' from public.contributions where id=cid),'draft replaced public copy');
+  begin perform public.save_contribution(cid,2,cmd,gen_random_uuid()); raise exception 'stale publish'; exception when sqlstate 'PT409' then null; end;
+end $$;
+reset role;
+set local role anon;
+select pg_temp.assert_true(not has_column_privilege('public.contributions','draft_payload','select'),'anonymous draft column');
+select pg_temp.assert_true(not exists(select 1 from public.website_contributions where title='Unreleased'),'pending title visible');
+reset role;
+set local request.jwt.claims='{"sub":"91000000-0000-4000-8000-000000000002","role":"authenticated","session_id":"92000000-0000-4000-8000-000000000002","user_metadata":{"steward":true}}';
+set local role authenticated;
+do $$ begin
+  begin perform public.save_contribution_draft(null,null,'{}',gen_random_uuid()); raise exception 'visitor saved draft'; exception when sqlstate 'PT403' then null; end;
+  perform pg_temp.assert_true(not exists(select 1 from public.contributions),'visitor read draft');
+end $$;
+reset role;
+set local request.jwt.claims='{"sub":"91000000-0000-4000-8000-000000000001","role":"authenticated","session_id":"92000000-0000-4000-8000-000000000001"}';
 update private.steward_roles set active=false;
 set local role authenticated;
 do $$ begin
+ begin perform public.save_contribution_draft(null,null,'{}',gen_random_uuid()); raise exception 'revoked draft write'; exception when sqlstate 'PT403' then null; end;
  begin perform public.moderate_content('seeds','96000000-0000-4000-8000-000000000001',3,'hidden','revoked'); raise exception 'revoked steward moderated'; exception when sqlstate 'PT403' then null; end;
 end $$;
 reset role;
@@ -98,6 +134,7 @@ update private.steward_roles set active=true;
 delete from auth.sessions where id='92000000-0000-4000-8000-000000000001';
 set local role authenticated;
 do $$ begin
+ begin perform public.save_contribution_draft(null,null,'{}',gen_random_uuid()); raise exception 'revoked draft write'; exception when sqlstate 'PT403' then null; end;
  begin perform public.moderate_content('seeds','96000000-0000-4000-8000-000000000001',3,'hidden','revoked session'); raise exception 'revoked session moderated'; exception when sqlstate 'PT403' then null; end;
 end $$;
 reset role;

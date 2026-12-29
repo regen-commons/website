@@ -211,6 +211,11 @@
       "file": "20261226210000_function_search_path.sql",
       "owner": "website",
       "sha256": "7f4515106ea556695208d82a4c698882f33d4d4db6857bda9464c57d208195b7"
+    },
+    {
+      "file": "20261229152000_contribution_drafts.sql",
+      "owner": "website",
+      "sha256": "d382ee6942b770d5d8312b45f9c7a634581a1c89d3934fc811ea93ba08c92e2c"
     }
   ]
 }

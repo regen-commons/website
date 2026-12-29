@@ -139,7 +139,9 @@ export function createStewardFixtures({
   ];
   relationships.contributions[0] = {
     ...relationships.contributions[0],
-    description: "Draft guide",
+    description: "How neighbors can collect, store and exchange local seeds through a community library.",
+    contribution_type: "Knowledge",
+    stage: "Seed",
     tags: [],
     capital_forms: [],
     revision: 1,
@@ -160,6 +162,20 @@ export function createStewardFixtures({
   relationships.contributionMembers.push({
     contribution_id: "30000000-0000-4000-8000-000000000002",
     member_id: members[2].id,
+  });
+  relationships.contributions.push({
+    id: "30000000-0000-4000-8000-000000000003",
+    title: "Community tool library",
+    description: "Neighbors lend tools and share repair skills through a local workshop.",
+    stage: "Sprout",
+    contribution_type: "Infrastructure",
+    capital_forms: ["Material", "Experiential", "Social"],
+    tier: "Tier 2 · Member-Privileged",
+    terms: "Members can reserve tools for one week.",
+    tags: ["repair", "sharing"],
+    publication_state: "hidden",
+    revision: 1,
+    created_at: "2026-10-26T10:00:00Z",
   });
   const events = [],
     requests = new Map(),
@@ -569,6 +585,7 @@ export function createStewardFixtures({
       if (!item) throw new AdminError(404, "content_not_found");
       if (item.revision !== body.revision)
         throw new AdminError(409, "revision_conflict");
+      if (item.publication_state === "draft") throw new AdminError(400, "invalid_moderation");
       if (item.publication_state !== body.state) {
         item.publication_state = body.state;
         item.revision++;
@@ -596,10 +613,12 @@ export function createStewardFixtures({
       };
     },
     async saveContribution(token, body) {
+      const draft = body.action === "save-contribution-draft";
       const actor = await this.authorize(token);
       const command = JSON.stringify({
           id: body.id,
           revision: body.revision,
+          draft,
           payload: body.payload,
         }),
         prior = requests.get(body.request_id);
@@ -622,24 +641,37 @@ export function createStewardFixtures({
       if (isNew) {
         item = {
           id: randomUUID(),
-          publication_state: "published",
+          publication_state: draft ? "draft" : "published",
+          tags: [],capital_forms: [],description: "",
           revision: 0,
           created_at: new Date(now()).toISOString(),
         };
         relationships.contributions.push(item);
       }
-      const { contributor_ids, ...fields } = body.payload;
-      Object.assign(item, fields, { revision: item.revision + 1 });
-      const previous = new Set(relationships.contributionMembers
-        .filter((credit) => credit.contribution_id === item.id)
-        .map((credit) => credit.member_id));
-      relationships.contributionMembers = relationships.contributionMembers.filter(
-        (credit) => credit.contribution_id !== item.id || contributor_ids.includes(credit.member_id),
-      );
-      for (const id of new Set(contributor_ids)) {
-        if (previous.has(id)) continue;
-        relationships.contributionMembers.push({ contribution_id: item.id, member_id: id });
-        membership.creditContribution(item, id, actor.id);
+      const publishingDraft = item.publication_state === "draft" && !draft;
+      if (draft) {
+        if (item.publication_state === "draft") item.title = body.payload.title;
+        item.draft_payload = structuredClone(body.payload);
+        item.revision++;
+      } else {
+        const { contributor_ids, ...fields } = body.payload;
+        item.draft_payload = null;
+        Object.assign(item, fields, { revision: item.revision + 1 });
+        const previous = new Set(relationships.contributionMembers
+          .filter((credit) => credit.contribution_id === item.id)
+          .map((credit) => credit.member_id));
+        relationships.contributionMembers = relationships.contributionMembers.filter(
+          (credit) => credit.contribution_id !== item.id || contributor_ids.includes(credit.member_id),
+        );
+        for (const id of new Set(contributor_ids)) {
+          if (previous.has(id)) continue;
+          relationships.contributionMembers.push({ contribution_id: item.id, member_id: id });
+          membership.creditContribution(item, id, actor.id);
+        }
+        if (publishingDraft) {
+          item.publication_state = "published";
+          for (const id of new Set(contributor_ids)) membership.creditContribution(item,id,actor.id);
+        }
       }
       events.push({
         id: randomUUID(),
@@ -647,7 +679,7 @@ export function createStewardFixtures({
         target_id: item.id,
         actor_id: actor.id,
         actor_label: actor.email,
-        action: isNew ? "created" : "updated",
+        action: draft ? "draft_saved" : publishingDraft ? "published" : isNew ? "created" : "updated",
         revision: item.revision,
         reason: "",
         created_at: new Date(now()).toISOString(),
