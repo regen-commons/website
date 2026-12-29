@@ -3,15 +3,21 @@
   "mergeMethod": "merge",
   "autoMerge": false,
   "deleteBranchOnMerge": true,
+  "integrationBranch": "develop",
   "adminBypass": false,
   "requiredChecks": ["ci-gate"],
   "release": {
-    "about": "main is both the integration branch and production: the Vercel Git integration deploys the site and its API from every merge into main, and nothing else deploys production (no branch deploys, no command-line deploys). afo decided on 21 Nov 2026 to accept live from main for routine and sensitive changes merged on proof. A critical change merges on the full gate plus a fresh agent's adversarial review, then waits for afo's go in the session before an agent merges it, because that merge is the production release. Auto-merge stays off: agents merge by hand on the reviewed head with gh pr merge --merge --match-head-commit <sha>. Applying a migration to the hosted Supabase project (supabase db push, supabase migration repair) and any vercel deploy are afo's steps; .agents/policy.json makes the shared guards ask first on afo's machine. There is no Merge Gate check: each pull request records its tier and its proof in its Verification section.",
+    "about": "develop is the integration branch: pull requests merge there on proof. main is production: the Vercel Git integration deploys the site and its API from every merge into main, and nothing else deploys production (no command-line deploys). afo decided on 18 Dec 2026 that a merge into main waits for him, which replaces live-from-main of 21 Nov 2026: he releases by promoting develop into main, and an agent merges into main only when he asks for that release. A critical change merges into develop on the full gate plus a fresh agent's adversarial review, and still waits for afo's go in the session before an agent merges it. Auto-merge stays off: agents merge by hand on the reviewed head with gh pr merge --merge --match-head-commit <sha>. Applying a migration to the hosted Supabase project (supabase db push, supabase migration repair) and any vercel deploy are afo's steps; .agents/policy.json makes the shared guards ask first on afo's machine. There is no Merge Gate check: each pull request records its tier and its proof in its Verification section.",
+    "requiredChecks": ["ci-gate"],
     "approvalAt": [
+      "main",
       "merging a pull request that touches a critical path",
       "supabase db push and supabase migration repair against the hosted project",
       "vercel deploy, promote, rollback or alias"
     ]
+  },
+  "rulesets": {
+    "integration": "Protect main and develop"
   },
   "tiers": {
     "critical": {

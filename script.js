@@ -23,12 +23,50 @@
   document.addEventListener("DOMContentLoaded", function () {
     // ── Inject organic blob SVGs into all buttons ──
     injectBlobButtons();
+    initProjectVideos();
 
     var page = document.body.dataset.page;
     if (page === "learn")       initLearnPage();
     if (page === "seeds")       { loadSeedsFromApi(); initDeclarationPage(); }
     if (page === "map")         initMapPage();
   });
+
+  function initProjectVideos() {
+    document.querySelectorAll("[data-youtube-id]").forEach(function (placement) {
+      const id = placement.dataset.youtubeId;
+      if (!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+      const trigger = placement.matches("button") ? placement : placement.querySelector("button");
+      placement.hidden = false;
+      trigger.addEventListener("click", function () {
+        const dialog = document.createElement("dialog");
+        const title = trigger.getAttribute("aria-label");
+        dialog.className = "video-dialog";
+        dialog.setAttribute("aria-label", title);
+        const link = document.createElement("a");
+        link.href = "https://www.youtube.com/watch?v=" + id;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "Watch on YouTube";
+        const close = document.createElement("button");
+        close.type = "button";
+        close.autofocus = true;
+        close.textContent = "Close";
+        close.addEventListener("click", function () { dialog.close(); });
+        const player = document.createElement("iframe");
+        player.title = title;
+        player.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        player.referrerPolicy = "strict-origin-when-cross-origin";
+        player.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1";
+        dialog.append(link, close, player);
+        dialog.addEventListener("close", function () {
+          dialog.remove();
+          trigger.focus({ preventScroll: true });
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+      });
+    });
+  }
 
   // ─── Seeds: load the published visions ────────
   function loadSeedsFromApi() {

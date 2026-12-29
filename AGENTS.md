@@ -48,7 +48,7 @@ directory. `CLAUDE.md` imports this guide; keep repository policy in `AGENTS.md`
 Repository skills live in `.agents/skills`, the one real skills folder;
 `.claude/skills` is a relative link to it, so Codex and Claude Code read the
 same files. Edit skills there and keep the link. The shared `review`, `debug`,
-`plan`, `ship` and `research` skills come from the dev-surfaces repo kit and
+`plan`, `ship-change` and `research` skills come from the dev-surfaces repo kit and
 read [.agents/adapter.md](.agents/adapter.md) for this repository's commands,
 paths and merge tiers; change the adapter, not the kit skills, when a
 repository fact changes.
@@ -60,7 +60,7 @@ Read the relevant skill directly if your harness has not discovered it.
 | Multi-step work, architecture options, or progress assessment | [plan](.agents/skills/plan/SKILL.md) |
 | Unexpected behavior or a failing check | [debug](.agents/skills/debug/SKILL.md) |
 | Change review, requirement gaps, or readiness assessment | [review](.agents/skills/review/SKILL.md) |
-| Commit, push, or PR | [ship](.agents/skills/ship/SKILL.md) |
+| Commit, push, or PR | [ship-change](.agents/skills/ship-change/SKILL.md) |
 | Evidence-first research before a plan or decision | [research](.agents/skills/research/SKILL.md) |
 | Page/API implementation and local verification | [site-development](.agents/skills/site-development/SKILL.md) |
 
@@ -85,9 +85,12 @@ claim live delivery or production readiness from fixture tests.
 
 ## Merging and production
 
-Every merge into `main` deploys the site and its API to production through the
-Vercel Git integration, and nothing else deploys production: no deploy script,
-no branch or command-line deploys. `.vercelignore` limits the upload to the
+`develop` is the integration branch: pull requests target it and merge there on
+proof. `main` is production: every merge into it deploys the site and its API
+through the Vercel Git integration, and nothing else deploys production (no
+deploy script, no command-line deploys). afo releases by promoting `develop`
+into `main`; an agent merges into `main` only when he asks for that release
+(his decision of 18 Dec 2026, which replaces live-from-main of 21 Nov). `.vercelignore` limits the upload to the
 files the site serves ([docs/development.md](docs/development.md#production-deploys)). [.agents/merge-policy.json](.agents/merge-policy.json)
 sets the merge tiers: routine and sensitive changes merge on proof, and a
 critical change (intake, row-level security, auth, migrations, deploy and CI)

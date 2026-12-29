@@ -41,7 +41,30 @@
     }
     .ce-page a:not(.btn):hover { color: var(--accent); }
 
-    .ce-hero { max-width: 720px; margin-bottom: 5rem; }
+    .ce-hero { max-width: 840px; margin: 0 auto 3.2rem; text-align: center; }
+    .ce-introduction { max-width: 62ch; margin: 0 auto; text-align: left; font-size: 1.1rem; }
+    .ce-overview { margin: 2rem auto; }
+    .ce-walkthrough {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      align-items: center;
+      gap: 2rem;
+      margin: 1.75rem 0;
+      padding: 1.6rem 0;
+      border-block: 1px solid rgba(var(--copper-rgb), 0.22);
+    }
+    .ce-walkthrough strong {
+      display: block;
+      margin: 0.55rem 0;
+      font: 400 1.56rem/1.18 var(--font-display);
+    }
+    .ce-walkthrough .description { color: var(--ink-mid); font: 400 0.98rem/1.6 var(--font-serif); }
+    .ce-walkthrough small { display: block; margin-top: 0.6rem; color: var(--ink-mid); }
+    @media (max-width: 760px) {
+      .ce-page { padding-top: 6rem; }
+      .ce-overview { margin: 1.6rem auto; }
+      .ce-walkthrough { grid-template-columns: 1fr; gap: 1rem; }
+    }
     .ce-hero h1 {
       font-family: var(--font-display);
       font-size: clamp(2.4rem, 5.5vw, 4rem);
@@ -442,9 +465,7 @@
       PENDING SLOT 3: the first test result (The smallest model that passes)
       PENDING SLOT 4: the fiscal sponsor line (Who is building it)
       PENDING SLOT 5: the knowledge network line (Working in the open)
-    Two links are also waiting, in one slot below the cards in "Working in the open":
-      LINK SLOT A: the small-model evaluation harness
-      LINK SLOT B: the two-minute video
+    The small-model evaluation harness link is waiting under "Working in the open".
   -->
 
   <main id="main-content" class="ce-page" tabindex="-1">
@@ -452,8 +473,14 @@
       <span class="section-label mono">A Regen Commons project</span>
       <h1>Claims Engine</h1>
       <p class="ce-line">Trusted land stewardship claims, made with local AI.</p>
-      <p class="ce-summary">Land stewards are paid only when their care is verified and trusted. Our AI-assisted workflow, used in soil-carbon reviews, matches evidence to requirements while people decide. We will move it from commercial models to local ones that communities own and govern, so stewards can make claims offline and keep their evidence.</p>
-      <p class="ce-updated">Last updated <time datetime="2026-11-20">20 November 2026</time></p>
+      <button type="button" id="claims-overview" class="project-video ce-overview" data-youtube-id="J8WqwYFz_-0" hidden
+        aria-label="Play the Claims Engine overview, 2 minutes" aria-haspopup="dialog">
+        <span class="video-poster"><img src="/assets/videos/claims-engine.webp" width="1680" height="945" alt="" /></span>
+      </button>
+      <div class="ce-introduction">
+        <p class="ce-summary">Land stewards are paid only when their care is verified and trusted. Our AI-assisted workflow, used in soil-carbon reviews, matches evidence to requirements while people decide. We will move it from commercial models to local ones that communities own and govern, so stewards can make claims offline and keep their evidence.</p>
+        <p class="ce-updated">Last updated <time datetime="2026-11-20">20 November 2026</time></p>
+      </div>
     </header>
 
     <section class="ce-section" aria-labelledby="why-title">
@@ -648,12 +675,19 @@
           </ul>
         </li>
       </ul>
-      <!-- LINK SLOT A: small-model evaluation harness. Not public yet.
-           LINK SLOT B: two-minute video. Not ready yet.
-           Replace the address of each one that is ready, delete the other line, and uncomment this list:
+      <button type="button" id="claims-walkthrough" class="project-video ce-walkthrough" data-youtube-id="tAFxjx8tyE0" hidden
+        aria-label="Play How the Claims Engine works with Gregory Landua, 7 minutes 31 seconds" aria-haspopup="dialog">
+        <span class="video-poster"><img src="/assets/videos/walkthrough.webp" width="800" height="450" loading="lazy" alt="" /></span>
+        <span>
+          <span class="mono">Project walkthrough</span>
+          <strong>How the Claims Engine works</strong>
+          <span class="description">Gregory Landua shows how reviewers trace a claim to its sources and explains who can use the software.</span>
+          <small>17 December 2026 &nbsp; · &nbsp; 7:31</small>
+        </span>
+      </button>
+      <!-- Small-model evaluation harness. Add the public address before enabling this link.
       <ul class="ce-links">
         <li><a href="https://REPLACE-WITH-HARNESS-ADDRESS" target="_blank" rel="noopener" aria-label="Small-model evaluation harness (opens in a new tab)">Small-model evaluation harness</a></li>
-        <li><a href="https://REPLACE-WITH-VIDEO-ADDRESS" target="_blank" rel="noopener" aria-label="Two-minute video (opens in a new tab)">Two-minute video</a></li>
       </ul>
       -->
       <p>The engine&rsquo;s own repository is private while it is rebuilt. We intend to publish it for anyone to read, under commons terms that are still in draft.</p>
