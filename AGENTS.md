@@ -116,6 +116,7 @@ must hold for them belongs in the repository and CI.
 | Steward reads verify the user and role on every request, token-scoped; sessions use secure cookies; POST is same-origin; private responses are no-store | CI `check` (`npm test`) | `tests/steward.test.js` |
 | Row-level security, grants and steward roles hold in the database; a linked profile is not acceptance | CI `database` (every SQL suite, through `ci-gate`) | `supabase/tests/*.sql` |
 | Every table in an exposed schema has row-level security on; no view anon or authenticated can read runs with its owner's rights | CI `database` (through `ci-gate`), shrink-only exceptions | `supabase/tests/row-level-security.sql` |
+| No application function leaves the caller's temporary schema first in its `search_path`; every security definer function sets one | CI `database` (through `ci-gate`) | `supabase/tests/function-search-path.sql` |
 | Migrations apply in order to a fresh Postgres | CI `database` (through `ci-gate`) | `.github/workflows/ci.yml` |
 | Never rewrite an applied migration; every migration has a manifest entry with its owner (website or Platform); entries only grow, newest last, compared with the base branch | CI `check` (`npm test`) | `supabase/migration-manifest.json`, `tests/migration-manifest.test.js` |
 | Use npm and the lockfile | CI `check` (`npm ci` fails on a lockfile mismatch) | `.github/workflows/ci.yml` |
