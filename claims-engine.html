@@ -44,26 +44,69 @@
     .ce-hero { max-width: 840px; margin: 0 auto 3.2rem; text-align: center; }
     .ce-introduction { max-width: 62ch; margin: 0 auto; text-align: left; font-size: 1.1rem; }
     .ce-overview { margin: 2rem auto; }
-    .ce-walkthrough {
+    #walkthroughs {
       display: grid;
-      grid-template-columns: 300px 1fr;
-      align-items: center;
-      gap: 2rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      border-block: 1px solid rgba(var(--copper-rgb), .22);
       margin: 1.75rem 0;
-      padding: 1.6rem 0;
-      border-block: 1px solid rgba(var(--copper-rgb), 0.22);
+      padding: 1.75rem 0;
+      scroll-margin-top: 5rem;
     }
-    .ce-walkthrough strong {
+    #walkthroughs button {
+      padding: 0;
+      min-width: 0;
+      align-self: start;
+    }
+    #walkthroughs .video-poster {
+      aspect-ratio: 16/9;
+    }
+    #walkthroughs .video-poster::after {
+      right: 4%;
+      bottom: 7%;
+      width: clamp(44px, 12%, 60px);
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px #fffaf18f;
+    }
+    .film-category {
+      display: flex;
+      justify-content: space-between;
+      gap: .3rem;
+      align-items: baseline;
+      color: var(--accent);
+      text-transform: uppercase;
+      font: 500 .72rem/1.3 var(--font-sans);
+      letter-spacing: .105em;
+      margin-top: 1.1rem;
+    }
+    .film-category time {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-mid);
+      font-size: .82rem;
+      letter-spacing: .04em;
+    }
+    #walkthroughs strong {
       display: block;
-      margin: 0.55rem 0;
-      font: 400 1.56rem/1.18 var(--font-display);
+      font: 400 clamp(1.22rem, 1rem + .75vw, 1.56rem)/1.18 var(--font-display);
+      margin: .6rem 0 .46rem;
+      text-wrap: balance;
     }
-    .ce-walkthrough .description { color: var(--ink-mid); font: 400 0.98rem/1.6 var(--font-serif); }
-    .ce-walkthrough small { display: block; margin-top: 0.6rem; color: var(--ink-mid); }
+    #walkthroughs button:hover strong {
+      color: var(--accent);
+    }
+    .film-summary {
+      display: block;
+      color: var(--ink-mid);
+      font: 400 .98rem/1.55 var(--font-serif);
+      text-wrap: pretty;
+    }
     @media (max-width: 760px) {
       .ce-page { padding-top: 6rem; }
       .ce-overview { margin: 1.6rem auto; }
-      .ce-walkthrough { grid-template-columns: 1fr; gap: 1rem; }
+      #walkthroughs { grid-template-columns: 1fr; gap: 1.65rem; padding: 1.4rem 0; }
+      .film-category { margin-top: .85rem; font-size: .67rem; }
+      #walkthroughs strong { font-size: 1.32rem; }
+      .film-summary { font-size: .95rem; }
     }
     .ce-hero h1 {
       font-family: var(--font-display);
@@ -675,16 +718,20 @@
           </ul>
         </li>
       </ul>
-      <button type="button" id="claims-walkthrough" class="project-video ce-walkthrough" data-youtube-id="tAFxjx8tyE0" hidden
-        aria-label="Play How the Claims Engine works with Gregory Landua, 7 minutes 31 seconds" aria-haspopup="dialog">
-        <span class="video-poster"><img src="/assets/videos/walkthrough.webp" width="800" height="450" loading="lazy" alt="" /></span>
-        <span>
-          <span class="mono">Project walkthrough</span>
+      <div id="walkthroughs" role="group" aria-label="Project and community walkthroughs">
+        <button type="button" class="project-video" id="claims-walkthrough" data-youtube-id="tAFxjx8tyE0" hidden aria-label="Play How the Claims Engine works, 7:31" aria-haspopup="dialog">
+          <span class="video-poster"><img loading="lazy" src="/assets/videos/walkthrough.webp" width="800" height="450" alt="" /></span>
+          <span class="film-category">Project walkthrough<time datetime="PT7M31S">7:31</time></span>
           <strong>How the Claims Engine works</strong>
-          <span class="description">Gregory Landua shows how reviewers trace a claim to its sources and explains who can use the software.</span>
-          <small>17 December 2026 &nbsp; · &nbsp; 7:31</small>
-        </span>
-      </button>
+          <span class="film-summary">Gregory Landua shows how reviewers trace a claim to its sources and check it against the rules.</span>
+        </button>
+        <button type="button" class="project-video" id="green-goods-walkthrough" data-youtube-id="Rs5Y8Su7jvs" hidden aria-label="Play How Green Goods works, 7:02" aria-haspopup="dialog">
+          <span class="video-poster"><img loading="lazy" src="/assets/videos/green-goods.webp" width="800" height="450" alt="" /></span>
+          <span class="film-category">Community walkthrough<time datetime="PT7M2S">7:02</time></span>
+          <strong>How Green Goods works</strong>
+          <span class="film-summary">Afolabi Aiyeloja shows how communities record work and choose what evidence to share.</span>
+        </button>
+      </div>
       <!-- Small-model evaluation harness. Add the public address before enabling this link.
       <ul class="ce-links">
         <li><a href="https://REPLACE-WITH-HARNESS-ADDRESS" target="_blank" rel="noopener" aria-label="Small-model evaluation harness (opens in a new tab)">Small-model evaluation harness</a></li>
