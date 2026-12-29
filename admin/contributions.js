@@ -620,7 +620,7 @@ window.createContributions = function ({
         return;
       }
       if (!form.reportValidity()) return;
-      const action = draft ? "save-contribution-draft" : "save-contribution";
+      const action = draft ? "save-contribution-draft" : "publish-contribution";
       if (!requests.has(action)) requests.set(action, crypto.randomUUID());
       performWrite(
         form,
@@ -662,13 +662,13 @@ window.createContributions = function ({
         )
       );
       if (v.terms) preview.append(el("p", "", node("strong", "Terms: "), v.terms));
-      const content = [preview];
+      const content = [
+        preview,
+        note(
+          "Only published profiles appear in public credits. Tags and license details are public through the API after publication, even though the map card omits them."
+        ),
+      ];
       if (!reviewing) {
-        content.unshift(
-          note(
-            "Only published contributor names appear. Tags and the separate license field are for stewards."
-          )
-        );
         open("Public preview", ...content);
         return;
       }

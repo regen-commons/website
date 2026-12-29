@@ -425,7 +425,9 @@ test("private drafts survive reload, never credit members early, and only publis
     ).status,
     400
   );
-  const publish = { ...draft, ...first, request_id: randomUUID(), action: "save-contribution" };
+  const legacy = { ...draft, ...first, request_id: randomUUID(), action: "save-contribution" };
+  assert.equal((await send(legacy)).status, 409);
+  const publish = { ...legacy, request_id: randomUUID(), action: "publish-contribution" };
   const live = await (await send(publish)).json();
   assert.equal(live.revision, 2);
   assert.ok(await credited());
@@ -442,8 +444,9 @@ test("private drafts survive reload, never credit members early, and only publis
   assert.equal(publicItem.title, draft.payload.title);
   assert.equal(publicItem.contributors[0].id, member.id);
   assert.ok(!JSON.stringify(publicItem).includes("Next edition"));
+  assert.equal((await send({ ...legacy, ...next, request_id: randomUUID() })).status, 409);
   const result = await (
-    await send({ ...revision, ...next, action: "save-contribution", request_id: randomUUID() })
+    await send({ ...revision, ...next, action: "publish-contribution", request_id: randomUUID() })
   ).json();
   assert.equal(result.revision, 4);
   assert.deepEqual(

@@ -618,7 +618,7 @@ export function createStewardFixtures({
       const command = JSON.stringify({
           id: body.id,
           revision: body.revision,
-          draft,
+          action: body.action,
           payload: body.payload,
         }),
         prior = requests.get(body.request_id);
@@ -637,6 +637,8 @@ export function createStewardFixtures({
         )
       )
         throw new AdminError(400, "invalid_contributor");
+      if (body.action === "save-contribution" && (item?.draft_payload || item?.publication_state === "draft"))
+        throw new AdminError(409, "revision_conflict");
       const isNew = !item;
       if (isNew) {
         item = {

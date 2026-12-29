@@ -35,8 +35,8 @@ moderation.
 Before deploying the editor, apply the reviewed contribution drafts migration
 through the normal database release process. It adds the steward-only
 `draft_payload` column and a separate `save_contribution_draft` RPC. The public
-view and anonymous column permissions exclude drafts. The existing
-`save_contribution` RPC remains the explicit publication path.
+view and anonymous column permissions exclude drafts. Reviewed saves use
+`publish_contribution`. The legacy save rejects records with a pending draft.
 
 Every content change records the steward, action, revision, and time. Mutations
 check the current active role and Auth session inside the database. Concurrent

@@ -104,11 +104,13 @@ begin
   perform pg_temp.assert_true((select publication_state='draft' from public.contributions where id=cid),'draft leaked');
   perform pg_temp.assert_true(not exists(select 1 from public.contribution_members where contribution_id=cid),'early credit');
   begin perform public.moderate_content('contributions',cid,1,'published','invalid'); raise exception 'moderation released draft'; exception when sqlstate 'PT400' then null; end;
-  perform public.save_contribution(cid,1,cmd,gen_random_uuid());
+  begin perform public.save_contribution(cid,1,cmd,gen_random_uuid()); raise exception 'legacy editor published draft'; exception when sqlstate 'PT409' then null; end;
+  perform public.publish_contribution(cid,1,cmd,gen_random_uuid());
   perform pg_temp.assert_true(exists(select 1 from public.contribution_members where contribution_id=cid),'missing credit');
   perform public.save_contribution_draft(cid,2,cmd||'{"title":"Unreleased","contributor_ids":[]}',gen_random_uuid());
   perform pg_temp.assert_true((select title='Private entry' and draft_payload->>'title'='Unreleased' from public.contributions where id=cid),'draft replaced public copy');
-  begin perform public.save_contribution(cid,2,cmd,gen_random_uuid()); raise exception 'stale publish'; exception when sqlstate 'PT409' then null; end;
+  begin perform public.save_contribution(cid,3,cmd,gen_random_uuid()); raise exception 'legacy save lost pending changes'; exception when sqlstate 'PT409' then null; end;
+  begin perform public.publish_contribution(cid,2,cmd,gen_random_uuid()); raise exception 'stale publish'; exception when sqlstate 'PT409' then null; end;
 end $$;
 reset role;
 set local role anon;
