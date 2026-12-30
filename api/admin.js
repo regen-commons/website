@@ -120,7 +120,7 @@ export function createAdminHandler({ provider, origin, secureCookies = true }) {
             throw new AdminError(400, "invalid_notification");
           return res.status(200).json(await db.retryNotification(token, body));
         }
-        if (["moderate", "save-contribution"].includes(body.action)) {
+        if (["moderate", "save-contribution", "save-contribution-draft", "publish-contribution"].includes(body.action)) {
           if (!token) throw new AdminError(401, "sign_in_required");
           const db = provider();
           await db.authorize(token);

@@ -7,6 +7,7 @@
 !/admin/
 /admin/*
 !/admin/app.js
+!/admin/contributions.js
 !/admin/fonts.css
 !/admin/membership.js
 !/admin/style.css
@@ -26,6 +27,8 @@
 !/assets/council/eve.webp
 !/assets/council/gregory.webp
 !/assets/council/monty.webp
+!/assets/council/regen-commons-dark.svg
+!/assets/council/regen-commons-light.svg
 !/assets/fonts/
 /assets/fonts/*
 !/assets/fonts/fraunces-OFL.txt
