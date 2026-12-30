@@ -173,15 +173,13 @@
 .kc-query-input:focus { border-color: var(--teal); }
 .kc-query-input::placeholder { color: var(--ink-dim); }
 
-/* Commons grid — two-column layout */
+/* Keep filtered cards the same width as the full library. */
 .commons-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  --card-min: clamp(16rem, 28vw, 19.25rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
   gap: 0.8rem;
   margin-top: 1.5rem;
-}
-@media (max-width: 900px) {
-  .commons-grid { grid-template-columns: 1fr; }
 }
 
 /* Filter buttons — full-width row, evenly distributed */
@@ -226,7 +224,7 @@
   background: rgba(var(--teal-rgb), 0.06);
 }
 
-/* Commons cards — single column, expand in place */
+/* Contribution cards */
 .commons-card {
   border: 1px solid rgba(var(--copper-rgb), 0.12);
   background: var(--paper);
@@ -235,14 +233,20 @@
 }
 .commons-card:hover { border-color: rgba(var(--copper-rgb), 0.3); }
 .card-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
+  position: relative;
+  height: 100%;
+  align-items: stretch;
   padding: 1rem 1.2rem;
   cursor: pointer;
 }
 .card-icon { display: none; }
-.card-header-text { flex: 1; min-width: 0; text-align: left; }
+.card-header-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 .card-tags {
   display: flex;
   flex-wrap: wrap;
@@ -267,7 +271,7 @@
   margin: 0;
   border: 1px solid;
   line-height: 1.15;
-  white-space: nowrap;
+  white-space: normal;
   max-width: 100%;
 }
 .card-type {
@@ -308,6 +312,7 @@
   font-weight: 500;
   color: var(--ink);
   margin: 0.25rem 0 0.15rem;
+  padding-inline-end: 2rem;
   display: block;
 }
 .card-teaser {
@@ -324,9 +329,12 @@
   text-transform: uppercase;
   color: var(--ink-dim);
   display: block;
-  margin-top: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.6rem;
 }
 .card-toggle {
+  position: absolute;
+  inset: 1rem 1rem auto auto;
   font-size: 1.2rem;
   color: var(--ink-dim);
   background: none;
@@ -645,8 +653,8 @@ body[data-page="map"] .btn:hover {
   display: block;
 }
 
-@media (max-width: 800px) {
-  .capital-legend { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 1000px) {
+  .stage-legend, .capital-legend { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 640px) {
   .map-hero { padding: 6rem 0 3rem; }
