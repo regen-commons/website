@@ -336,7 +336,7 @@
         // Contributor link gets its own profile-modal handler — let it bubble.
         if (e.target.closest(".contributor-link")) return;
         // External action links should still navigate normally.
-        if (e.target.closest(".card-action-link")) return;
+        if (e.target.closest("a")) return;
 
         var card = e.target.closest(".commons-card");
         if (!card) return;
@@ -466,7 +466,10 @@
       addText("span", "modal-eyebrow", "Library entry");
       addText("h2", "modal-name", card.querySelector(".card-name").textContent);
       const teaser = card.querySelector(".card-teaser");
-      if (teaser) addText("p", "modal-meta", teaser.textContent);
+      if (teaser) {
+        const summary = addText("p", "modal-meta", "");
+        summary.append(...teaser.cloneNode(true).childNodes);
+      }
       const tags = card.querySelector(".card-tags");
       if (tags) modalContent.append(tags.cloneNode(true));
       const body = card.querySelector(".card-body-inner");

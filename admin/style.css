@@ -1115,6 +1115,50 @@ textarea:focus-visible {
 }
 
 /* Contribution management */
+.co-link-list { display: grid; gap: .7rem; margin-top: .8rem; }
+.co-link {
+  min-width: 0;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 52%,transparent);
+  border-radius: 10px;
+}
+.co-link-info { font-size: .88rem; min-width: 0; }
+.co-link-info strong { margin-right: .45rem; }
+.co-link-tools { display: flex; flex-shrink: 0; }
+.co-link-tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.co-editor .co-grid details.co-basics { order: 0; }
+.co-basics > summary { font: 440 1.3rem/1.2 var(--font-display); letter-spacing: -.02em; }
+.co-basics .co-fields { margin-top: .7rem; }
+.co-editor .co-link-tools button.co-cross {
+  width: 34px;
+  min-height: 40px;
+  color: var(--forest);
+  font-size: 1.2rem;
+}
+.co-link-tools button:hover:not(:disabled) { background: var(--forest-glow); }
+.co-link-tools button:disabled { opacity: .3; }
+.co-link .editor-field { padding-block: .2rem; }
+.co-link > .co-row { gap: .3rem; }
+.co-links .co-row { flex-wrap: nowrap; }
+.co-links .co-test a, .co-preview .contribution-link {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  font: 580 .88rem var(--font-sans);
+  text-decoration: none;
+  color: var(--teal);
+  min-height: 40px;
+}
+.co-links a:hover, .co-preview a:hover { text-decoration: underline; }
+.co-preview .contribution-resources { display:flex; flex-wrap:wrap; gap:.45rem 1rem; margin-top:1rem; }
+.co-preview .contribution-link:first-child { background: var(--forest); color: var(--paper); padding:.6rem 1rem; }
+@media (max-width: 670px) {
+  .co-editor .co-link-tools button.co-cross { width: 36px; min-height: 44px; }
+  .co-link { padding: .45rem .55rem; }
+  .co-preview .contribution-resources { flex-direction: column; align-items: stretch; }
+  .co-preview .contribution-link { justify-content: center; }
+}
 .content:has(.co-editor, .co-records) {
   padding: 1.6rem clamp(1rem, 2.5vw, 2.6rem) 4rem;
 }
@@ -1197,7 +1241,7 @@ textarea:focus-visible {
 .co-tags .editor-field input { flex: 1 1 6rem; width: 6rem; }
 .co-tags .help, .co-panel > .help { margin-top: .36rem; }
 .co-editor summary, #content-management summary { font-weight: 570; cursor: pointer; }
-.co-editor details[open] .editor-field { margin-top: .8rem; }
+.co-editor details[open]:not(.co-basics) .editor-field { margin-top: .8rem; }
 .co-capitals { gap: .46rem; margin-top: .52rem; }
 .co-choice {
   display: flex;
