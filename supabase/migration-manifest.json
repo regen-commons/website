@@ -216,6 +216,11 @@
       "file": "20261229235718_contribution_drafts.sql",
       "owner": "website",
       "sha256": "527936b0f10dbc1f8ddeb9ddca5fe87cba99bc94092f41673024b859efc100b6"
+    },
+    {
+      "file": "20261230020000_contribution_links.sql",
+      "owner": "website",
+      "sha256": "2b6fb1506609c55907fe10a6863cd8bbcb32f28b1e8e7c059da6b576ba1a8475"
     }
   ]
 }

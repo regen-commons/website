@@ -370,6 +370,33 @@ test("duplicate hints are private, and approvals require review or an explicit l
   assert.deepEqual(after.matches, []);
 });
 
+test("ordered links survive drafts, publish and removal, rejecting malformed or duplicate resources", async () => {
+  const cookie = await signIn();
+  const send = (links, item, action = "publish-contribution") =>
+    post("/api/admin", { action, ...item, request_id: randomUUID(),
+      payload: { title: "Resource links", links } }, cookie);
+  const one = { label: "Read", url: "https://example.org" };
+  const two = { label: "Download", url: "https://example.org/file?x=1&y=2#notes" };
+  for (const links of [
+    null, {}, [null], [{ ...one, label: " " }], [one, { ...one, url: one.url + "/" }],
+    ...["javascript:alert(1)", "data:text/html,bad", "//example.org", "https://user@example.org",
+      "https://", "https://ex ample.org"].map((url) => [{ ...one, url }]),
+  ]) assert.equal((await send(links)).status, 400);
+  const first = await (await send([one, two])).json();
+  const listed = async () => (await (await get("/api/contributions")).json()).contributions
+    .find((c) => c.id === first.id).links;
+  assert.deepEqual(await listed(), [one, two]);
+  const draft = await (await send([two, one], first, "save-contribution-draft")).json();
+  assert.deepEqual(await listed(), [one, two]);
+  const read = await (await get("/api/admin?resource=content&kind=contributions&id=" + first.id, cookie)).json();
+  assert.deepEqual(read.item.draft_payload.links, [two, one]);
+  assert.equal((await send(undefined, draft)).status, 409);
+  const published = await (await send([two, one], draft)).json();
+  assert.deepEqual(await listed(), [two, one]);
+  assert.equal((await send([], published)).status, 200);
+  assert.deepEqual(await listed(), []);
+});
+
 test("private drafts survive reload, never credit members early, and only publish on review", async () => {
   const cookie = await signIn();
   const member = (await (await get("/api/admin?resource=members", cookie)).json()).members.find(

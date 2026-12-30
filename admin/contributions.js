@@ -39,6 +39,7 @@ window.createContributions = function ({
     contribution_type: "Type",
     stage: "Stage",
     tags: "Tags",
+    links: "Links",
     capital_forms: "Forms of capital",
     tier: "Tier",
     contributor_ids: "Contributors",
@@ -247,6 +248,142 @@ window.createContributions = function ({
     root.append(bar, filters, count, results, pager);
     draw();
   }
+  function linkEditor(initial, changed) {
+    const rows = (initial || []).map(({ label, url }) => ({ label, url }));
+    const list = div("co-link-list");
+    let editing = rows[0];
+    const add = button(
+      "+ Add link",
+      () => {
+        if (!valid()) return;
+        editing = { label: "", url: "" };
+        rows.push(editing);
+        draw();
+        changed();
+      },
+      "text-button"
+    );
+    const panel = div(
+      "co-panel co-links",
+      div("co-row", node("h2", "Links"), add),
+      note("The first link appears on the card. All links appear in the expanded view."),
+      list
+    );
+    function problem(entry) {
+      if (!entry.label.trim()) return "Enter a link label.";
+      const href = ContributionLinks.address(entry.url.trim());
+      if (!href) return "Enter a web address starting with https:// or http://.";
+      if (rows.some((r) => r !== entry && ContributionLinks.address(r.url.trim()) === href))
+        return "This address is already listed.";
+      return "";
+    }
+    function valid() {
+      const bad = editing && problem(editing) ? editing : rows.find((r) => problem(r));
+      if (!bad) return true;
+      if (editing !== bad) {
+        editing = bad;
+        draw();
+      }
+      const field = panel.querySelector(
+        bad.label.trim() ? '[name="link-url"]' : '[name="link-label"]'
+      );
+      field.setCustomValidity(problem(bad));
+      field.reportValidity();
+      return false;
+    }
+    function draw(focus = true) {
+      list.replaceChildren();
+      add.disabled = rows.length >= 20;
+      if (!rows.length) list.append(note("Add a website, document or repository."));
+      rows.forEach((entry, i) => {
+        const tools = div("co-link-tools");
+        const info = div("co-link-info");
+        const card = div("co-link", div("co-row", info, tools));
+        if (i === 0) info.append(badge("Primary"));
+        function tool(text, name, action, disabled = false) {
+          const b = button("", action, "co-cross");
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          const path = document.createElementNS(svg.namespaceURI, "path");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("aria-hidden", "true");
+          path.setAttribute("d", text);
+          svg.append(path);
+          b.append(svg);
+          b.title = name;
+          b.setAttribute("aria-label", name);
+          b.disabled = disabled;
+          tools.append(b);
+        }
+        function move(to) {
+          [rows[i], rows[to]] = [rows[to], rows[i]];
+          draw(false);
+          list.children[to].querySelector("button:not(:disabled)").focus();
+          changed();
+        }
+        const name = "link " + (i + 1);
+        tool("M6 15l6-6 6 6", "Move " + name + " up", () => move(i - 1), i === 0);
+        tool("M6 9l6 6 6-6", "Move " + name + " down", () => move(i + 1), i === rows.length - 1);
+        if (editing !== entry) {
+          info.prepend(node("strong", entry.label));
+          info.append(note(entry.url.replace(/^https?:\/\//i, "")));
+          tool("M15 5l4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z", "Edit " + name, () => {
+            if (!valid()) return;
+            editing = entry;
+            draw();
+          });
+        } else {
+          if (i) info.append(node("strong", "Link " + (i + 1)));
+          const caption = control(card, "link-label", "Link label", entry.label, { max: 80 });
+          const address = control(card, "link-url", "URL", entry.url, { max: 2048 });
+          address.type = "url";
+          address.placeholder = "https://";
+          caption.placeholder = "Explore the project";
+          const test = div("co-test");
+          function refresh() {
+            caption.setCustomValidity("");
+            address.setCustomValidity("");
+            entry.label = caption.value;
+            entry.url = address.value;
+            const a = ContributionLinks.external({ label: "Test link", url: address.value.trim() });
+            test.replaceChildren(...(a ? [a] : []));
+          }
+          caption.oninput = address.oninput = refresh;
+          refresh();
+          card.append(
+            div(
+              "co-row",
+              test,
+              button(
+                "Done",
+                () => {
+                  if (!valid()) return;
+                  editing = null;
+                  draw(false);
+                  list.children[i].querySelector('[aria-label^="Edit"]').focus();
+                },
+                "text-button"
+              )
+            )
+          );
+        }
+        tool("M6 6l12 12M6 18 18 6", "Remove " + name, () => {
+          rows.splice(i, 1);
+          if (editing === entry) editing = null;
+          draw(false);
+          add.focus();
+          changed();
+        });
+        list.append(card);
+      });
+      if (focus) list.querySelector("input")?.focus();
+    }
+    draw(false);
+    return {
+      panel,
+      valid,
+      values: () => rows.map(({ label, url }) => ({ label: label.trim(), url: url.trim() })),
+    };
+  }
   function editor(data, directory) {
     const item = data?.item;
     const hidden = item?.publication_state === "hidden",
@@ -270,7 +407,21 @@ window.createContributions = function ({
     function heading(text) {
       return node("h2", text);
     }
-    const titlePanel = div("co-panel co-fields", heading("Contribution details"));
+    const titlePanel = div("co-fields");
+    const details = el(
+      "details",
+      "co-panel co-basics",
+      node("summary", "Contribution details"),
+      titlePanel
+    );
+    details.open = true;
+    details.addEventListener(
+      "invalid",
+      () => {
+        details.open = true;
+      },
+      true
+    );
     const title = control(titlePanel, "title", "Title", source.title, { max: 200, required: true });
     const description = control(titlePanel, "description", "Description", source.description, {
       max: 10000,
@@ -463,7 +614,8 @@ window.createContributions = function ({
     const extra = el("details", "co-panel", node("summary", "Terms & license"));
     const terms = control(extra, "terms", "Terms", source.terms, { multiline: true, max: 10000 });
     const license = control(extra, "license", "License", source.license, { max: 200 });
-    left.append(titlePanel, creditPanel, extra);
+    const resources = linkEditor(source.links ?? current.links, update);
+    left.append(details, resources.panel, creditPanel, extra);
     function choice(kind, key, value, checked, content) {
       const input = node("input");
       input.type = kind;
@@ -581,12 +733,17 @@ window.createContributions = function ({
       terms: terms.value.trim(),
       license: license.value.trim(),
       tags: [...tags],
+      links: resources.values(),
       capital_forms: [...grid.querySelectorAll(":checked")].map((x) => x.value),
       tier: tier.querySelector(":checked")?.value || "",
       contributor_ids: [...selected],
     });
     const diff = (a, b) =>
       Object.keys(fields).filter((k) => {
+        if (k === "links") {
+          const ordered = (list = []) => list.map(({ label, url }) => [label, url]);
+          return JSON.stringify(ordered(a[k])) !== JSON.stringify(ordered(b?.[k]));
+        }
         if (Array.isArray(a[k]))
           return JSON.stringify([...a[k]].sort()) !== JSON.stringify([...(b?.[k] || [])].sort());
         return a[k] !== (b?.[k] || "").trim();
@@ -619,7 +776,7 @@ window.createContributions = function ({
         title.reportValidity();
         return;
       }
-      if (!form.reportValidity()) return;
+      if (!resources.valid() || !form.reportValidity()) return;
       const action = draft ? "save-contribution-draft" : "publish-contribution";
       if (!requests.has(action)) requests.set(action, crypto.randomUUID());
       performWrite(
@@ -638,6 +795,12 @@ window.createContributions = function ({
       );
     }
     function describe(key, value) {
+      if (key === "links")
+        return (
+          (value || [])
+            .map((r, i) => (i ? i + 1 : "Primary") + " · " + r.label + " (" + r.url + ")")
+            .join("\n") || "None"
+        );
       if (key === "contributor_ids")
         return (
           (value || []).map((id) => profiles.get(id)?.name || "Unavailable profile").join(", ") ||
@@ -646,13 +809,13 @@ window.createContributions = function ({
       return (Array.isArray(value) ? value.join(", ") : value) || "None";
     }
     function inspect(reviewing) {
-      if (reviewing && !form.reportValidity()) return;
+      if (!resources.valid() || (reviewing && !form.reportValidity())) return;
       const v = values(),
         people = publicNames(v.contributor_ids, profiles);
       const preview = div(
         "co-preview",
         heading(v.title || "Untitled contribution"),
-        node("p", v.description),
+        el("p", "", ContributionLinks.inline(v.description)),
         note(people.length ? "Contributed by " + people.join(", ") : "Contributed by None listed"),
         div(
           "co-chips",
@@ -661,7 +824,9 @@ window.createContributions = function ({
             .map((t) => badge(t))
         )
       );
-      if (v.terms) preview.append(el("p", "", node("strong", "Terms: "), v.terms));
+      if (v.links.length) preview.append(ContributionLinks.resources(v.links));
+      if (v.terms)
+        preview.append(el("p", "", node("strong", "Terms: "), ContributionLinks.inline(v.terms)));
       const content = [
         preview,
         note(

@@ -98,6 +98,11 @@ declare
   cmd jsonb:='{"title":"Private entry","tags":[],"capital_forms":["Social"],"contributor_ids":["93000000-0000-4000-8000-000000000001"]}';
   result jsonb; cid uuid;
 begin
+  begin
+    perform public.save_contribution_draft(null,null,cmd||'{"links":[{"label":"Bad","url":"javascript:alert(1)"}]}',gen_random_uuid());
+    raise exception 'invalid link accepted';
+  exception when sqlstate 'PT400' then null; end;
+  cmd:=cmd||'{"links":[{"label":"Guide","url":"https://example.org/guide"},{"label":"Code","url":"https://example.org/code"}]}';
   result:=public.save_contribution_draft(null,null,cmd,req);
   cid:=(result->>'id')::uuid;
   perform pg_temp.assert_true(result=public.save_contribution_draft(null,null,cmd,req),'draft replay duplicated');
@@ -107,13 +112,19 @@ begin
   begin perform public.save_contribution(cid,1,cmd,gen_random_uuid()); raise exception 'legacy editor published draft'; exception when sqlstate 'PT409' then null; end;
   perform public.publish_contribution(cid,1,cmd,gen_random_uuid());
   perform pg_temp.assert_true(exists(select 1 from public.contribution_members where contribution_id=cid),'missing credit');
-  perform public.save_contribution_draft(cid,2,cmd||'{"title":"Unreleased","contributor_ids":[]}',gen_random_uuid());
+  begin
+    perform public.publish_contribution(cid,2,cmd-'links',gen_random_uuid());
+    raise exception 'older editor erased links';
+  exception when sqlstate 'PT409' then null; end;
+  perform public.save_contribution_draft(cid,2,cmd||'{"title":"Unreleased","contributor_ids":[],"links":[{"label":"Not public","url":"https://example.org/private"}]}',gen_random_uuid());
   perform pg_temp.assert_true((select title='Private entry' and draft_payload->>'title'='Unreleased' from public.contributions where id=cid),'draft replaced public copy');
   begin perform public.save_contribution(cid,3,cmd,gen_random_uuid()); raise exception 'legacy save lost pending changes'; exception when sqlstate 'PT409' then null; end;
   begin perform public.publish_contribution(cid,2,cmd,gen_random_uuid()); raise exception 'stale publish'; exception when sqlstate 'PT409' then null; end;
 end $$;
 reset role;
 set local role anon;
+select pg_temp.assert_true((select links->0->>'label'='Guide' and links->1->>'label'='Code'
+  and jsonb_array_length(links)=2 from public.website_contributions where title='Private entry'),'published link order lost or draft visible');
 select pg_temp.assert_true(not has_column_privilege('public.contributions','draft_payload','select'),'anonymous draft column');
 select pg_temp.assert_true(not exists(select 1 from public.website_contributions where title='Unreleased'),'pending title visible');
 reset role;
