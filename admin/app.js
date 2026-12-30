@@ -207,6 +207,7 @@
   }
   function clearPrivateData() {
     generation++;
+    $("content-management").querySelector("dialog[open]")?.close();
     $("member-list").querySelector("dialog[open]")?.close();
     for (const id of [
       "application-list",
@@ -897,7 +898,6 @@
   }
   const contentFilters = {
     seeds: { search: "", state: "", offset: 0 },
-    contributions: { search: "", state: "", offset: 0 },
   };
   function control(form, key, title, value, options = {}) {
     const wrap = node("div", null, "editor-field"),
@@ -970,7 +970,6 @@
       ["", "All states"],
       ["published", "Published"],
       ["hidden", "Hidden"],
-      ...(resource === "contributions" ? [["draft", "Draft"]] : []),
     ]) {
       const option = node("option", title);
       option.value = value;
@@ -987,8 +986,6 @@
       loadView();
     });
     root.append(form);
-    if (resource === "contributions")
-      root.append(link("Add contribution →", "#contributions/new"));
     root.append(
       node(
         "p",
@@ -1033,117 +1030,25 @@
       root.append(pager);
     }
   }
-  function contributionEditor(item, contributorIds, members) {
-    const form = node("form", null, "detail-card contribution-editor");
-    form.append(
-      node("h2", item ? "Edit contribution" : "Add contribution"),
-      node(
-        "p",
-        item
-          ? "Editing keeps the current publication state."
-          : "Saving publishes this contribution immediately.",
-        "help",
-      ),
-    );
-    for (const [key, title, max, multiline] of [
-      ["title", "Title", 200, false],
-      ["description", "Description", 10000, true],
-      ["contribution_type", "Type", 100, false],
-      ["stage", "Stage", 100, false],
-      ["tier", "Tier", 100, false],
-      ["terms", "Terms", 10000, true],
-      ["license", "License", 200, false],
-    ])
-      control(form, key, title, item?.[key], {
-        max,
-        multiline,
-        required: key === "title",
-      });
-    control(form, "tags", "Tags separated by commas", item?.tags?.join(", "), {
-      max: 1600,
-    });
-    control(
-      form,
-      "capital_forms",
-      "Capital forms separated by commas",
-      item?.capital_forms?.join(", "),
-      { max: 1600 },
-    );
-    const fieldset = node("fieldset");
-    fieldset.append(node("legend", "Contributors"));
-    fieldset.append(
-      node(
-        "p",
-        "A published entry records each contributor’s first contribution. Only published profiles appear in the public credits.",
-        "help",
-      ),
-    );
-    for (const member of members) {
-      const labelElement = node("label", null, "contributor-option"),
-        checkbox = node("input");
-      checkbox.type = "checkbox";
-      checkbox.name = "contributor_ids";
-      checkbox.value = member.id;
-      checkbox.checked = contributorIds.includes(member.id);
-      labelElement.append(
-        checkbox,
-        document.createTextNode(
-          `${member.name} · ${label(member.member_type)} · ${label(member.publication_state)}`,
-        ),
-      );
-      fieldset.append(labelElement);
-    }
-    form.append(fieldset);
-    const status = node("p");
-    status.setAttribute("role", "status");
-    const save = node("button", item ? "Save changes" : "Publish contribution");
-    form.append(save, status);
-    const requestId = crypto.randomUUID();
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const values = new FormData(form),
-        payload = {};
-      for (const key of [
-        "title",
-        "description",
-        "contribution_type",
-        "stage",
-        "tier",
-        "terms",
-        "license",
-      ])
-        payload[key] = values.get(key);
-      for (const key of ["tags", "capital_forms"])
-        payload[key] = values
-          .get(key)
-          .split(",")
-          .map((v) => v.trim())
-          .filter(Boolean);
-      payload.contributor_ids = values.getAll("contributor_ids");
-      performWrite(
-        form,
-        {
-          action: "save-contribution",
-          request_id: requestId,
-          ...(item ? { id: item.id, revision: item.revision } : {}),
-          payload,
-        },
-        (result) => {
-          if (location.hash === `#contributions/${result.id}`) loadView();
-          else location.hash = `contributions/${result.id}`;
-        },
-      );
-    });
-    return form;
-  }
+  const contributions = window.createContributions({
+    node, link, label, control, performWrite, loadView, api,
+  });
   function renderContentDetail(resource, data, memberData) {
     const root = $("content-management"),
       item = data?.item;
-    root.append(link(`← Back to ${resource}`, `#${resource}`));
-    if (item) {
-      $("view-title").textContent = resource === "seeds" ? "Seed" : item.title;
-      const card = node("article", null, "detail-card");
-      card.append(
+    if (resource === "seeds") root.append(link("← Back to seeds", "#seeds"));
+    const contribution = resource === "contributions";
+    if (contribution) {
+      $("view-title").textContent = item?.draft_payload?.title || item?.title || "Add contribution";
+      root.append(contributions.editor(data, memberData));
+    }
+    if (item && item.publication_state !== "draft") {
+      if (!contribution) $("view-title").textContent = "Seed";
+      const card = node(contribution ? "details" : "article", null, "detail-card");
+      if (contribution) {
+        card.append(node("summary", "Visibility · "+label(item.publication_state)), node("p", "Revision "+item.revision+" · "+item.title, "help"));
+        if(item.draft_payload) card.append(node("p","This affects the last approved version. The saved draft stays private.","help"));
+      } else card.append(
         node("span", label(item.publication_state), "badge"),
         node("h2", item.text || item.title),
         node(
@@ -1191,17 +1096,9 @@
       card.append(form);
       root.append(card);
     }
-    if (resource === "contributions")
-      root.append(
-        contributionEditor(
-          item,
-          data?.contributor_ids || [],
-          memberData.members,
-        ),
-      );
     if (item) {
-      const history = node("section", null, "detail-card");
-      history.append(node("h2", "Content history"));
+      const history = node(contribution ? "details" : "section", null, "detail-card");
+      history.append(node(contribution ? "summary" : "h2", "Content history"));
       if (!data.history.length)
         history.append(
           node("p", "No steward actions have been recorded.", "muted"),
@@ -1586,6 +1483,8 @@
             : "Membership requests";
     $("view-description").textContent = inbox
       ? "Private messages sent through the About page. Reply using your email app."
+      : resource === "contributions"
+        ? contentId ? "" : "Review public credits, stewardship terms and drafts shared with other stewards."
       : managing
         ? "New items publish immediately. Hide or restore them as needed."
         : members
@@ -1676,6 +1575,13 @@
           ]);
           if (current !== generation || !signedIn) return;
           renderContentDetail(resource, data, memberData);
+        } else if (resource === "contributions") {
+          const [items, directory] = await Promise.all([
+            contributions.getList(() => current === generation && signedIn),
+            api({resource: "members"}),
+          ]);
+          if (current !== generation || !signedIn) return;
+          contributions.list($("content-management"), items, directory);
         } else {
           const data = await api({ resource, ...contentFilters[resource] });
           if (current !== generation || !signedIn) return;

@@ -19,17 +19,30 @@ Seeds publish on save, with anonymous submissions supported. Stewards can search
 and filter Seeds, inspect their stored text/author/tags, and hide or restore them.
 Original seed text is retained. A reason is required for moderation.
 
-New Contributions publish immediately. Stewards can create and edit title,
-description, type, stage, capital forms, tier, terms, license, tags, and contributor
-links. Editing a hidden Contribution keeps it hidden. Hide/restore records a
-reason. Only published member profiles receive attribution in the public library;
-stewards can still retain links to unpublished profiles privately.
+Contributions can be saved as steward-only drafts. A title is required.
+Each entry has one shared working copy. Saving a draft on a published or
+hidden entry leaves its current content, visibility and contributor links
+unchanged. In the desk, "With drafts" includes new entries and proposed edits.
+Search and review flags describe the working copy when one exists.
+
+Review changes compares the proposed entry with its current version. Publishing
+applies the fields and contributor links together, records first contributions
+and clears the working copy. Only published profiles are named publicly. For a
+hidden entry, Apply to hidden entry keeps it hidden. Hide and restore require a
+reason and never publish pending changes. New drafts cannot be restored via
+moderation.
+
+Before deploying the editor, apply the reviewed contribution drafts migration
+through the normal database release process. It adds the steward-only
+`draft_payload` column and a separate `save_contribution_draft` RPC. The public
+view and anonymous column permissions exclude drafts. Reviewed saves use
+`publish_contribution`. The legacy save rejects records with a pending draft.
 
 Every content change records the steward, action, revision, and time. Mutations
 check the current active role and Auth session inside the database. Concurrent
 edits reject stale revisions. Repeated Contribution saves use a retained request
 identity; retrying an uncertain create does not create another Contribution.
-Private form drafts stay in the page and survive a successful session recheck
+Unsaved form edits stay in the page and survive a successful session recheck
 when switching tabs. They clear on sign-out or loss of authorization.
 
 ## Supabase data boundary
