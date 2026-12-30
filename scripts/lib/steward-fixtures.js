@@ -455,6 +455,7 @@ export function createStewardFixtures({
           status: "Active",
           description: r.description,
           capitalForm: r.capital_forms,
+          links: r.links || [],
           tier: r.tier || "",
           terms: r.terms || "",
           license: r.license || "",
@@ -638,6 +639,8 @@ export function createStewardFixtures({
       )
         throw new AdminError(400, "invalid_contributor");
       if (body.action === "save-contribution" && (item?.draft_payload || item?.publication_state === "draft"))
+        throw new AdminError(409, "revision_conflict");
+      if (!body.payload.links && (item?.links?.length || item?.draft_payload?.links?.length))
         throw new AdminError(409, "revision_conflict");
       const isNew = !item;
       if (isNew) {

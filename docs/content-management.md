@@ -25,6 +25,16 @@ hidden entry leaves its current content, visibility and contributor links
 unchanged. In the desk, "With drafts" includes new entries and proposed edits.
 Search and review flags describe the working copy when one exists.
 
+Links are ordered label and URL pairs. The first appears on the library card
+and the full list appears in the expanded entry. Only public HTTP(S) destinations
+belong here. Confirm sharing permissions before publishing a document or board.
+Google Docs, Drive and Miro URLs in existing prose stay plain text. Add a link
+explicitly after confirming sharing. The editor accepts up to 20 links, each with an 80-character label and a
+2048-character address, within the existing record size limit. A draft keeps
+the proposed list private. An empty list removes the links on publication.
+Apply the contribution links migration before deploying the editor and API.
+Older editors cannot overwrite a saved link list by omitting the field.
+
 Review changes compares the proposed entry with its current version. Publishing
 applies the fields and contributor links together, records first contributions
 and clears the working copy. Only published profiles are named publicly. For a

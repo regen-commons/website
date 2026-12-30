@@ -312,7 +312,6 @@
   font-weight: 500;
   color: var(--ink);
   margin: 0.25rem 0 0.15rem;
-  padding-inline-end: 2rem;
   display: block;
 }
 .card-teaser {
@@ -332,23 +331,60 @@
   margin-top: auto;
   padding-top: 0.6rem;
 }
-.card-toggle {
-  position: absolute;
-  inset: 1rem 1rem auto auto;
-  font-size: 1.2rem;
-  color: var(--ink-dim);
-  background: none;
-  border: none;
-  cursor: pointer;
-  width: 28px;
-  height: 28px;
+.card-actions, .contribution-resources {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: color 0.2s;
+  gap: .45rem 1rem;
 }
-.card-toggle:hover { color: var(--ink); transform: translateX(2px); }
+.card-actions {
+  justify-content: space-between;
+  border-top: 1px solid rgba(var(--copper-rgb), .18);
+  padding-top: .3rem;
+  margin-top: .8rem;
+}
+.card-header { padding-bottom: .5rem; }
+.card-actions button, .contribution-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-height: 44px;
+  font: 600 .78rem/1.35 var(--font-sans);
+  text-decoration: none;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+.card-actions .card-details {
+  background: transparent;
+  border: 0;
+  margin-left: auto;
+  flex: none;
+  color: var(--ink-mid);
+  font-size: .72rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.contribution-inline, .card-actions button:hover, .contribution-link:hover {
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+.contribution-inline { color: var(--teal); overflow-wrap: anywhere; }
+.contribution-inline span { margin-inline-start: .14em; font-size: .84em; }
+.contribution-resources {
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(var(--copper-rgb), .18);
+}
+.contribution-resources a:first-child {
+  color: var(--paper);
+  background: var(--forest);
+  padding: .65rem 1.1rem;
+  border-radius: var(--card-radius);
+}
+@media (max-width: 640px) {
+  .contribution-resources { flex-direction: column; align-items: stretch; gap: .15rem; }
+}
 .commons-card { cursor: pointer; transition: border-color 0.2s; }
 .commons-card:hover { border-color: rgba(var(--copper-rgb), 0.35); }
 .card-body-wrap { display: none; }
@@ -771,10 +807,9 @@ body[data-page="map"] .btn:hover {
 }
 .rc-modal-content .modal-meta {
   font-family: 'Source Serif 4', Georgia, serif;
-  font-size: 0.85rem;
+  font-size: 0.94rem;
   color: var(--ink-mid);
-  margin-bottom: 1.4rem;
-  font-style: italic;
+  margin-bottom: 1.1rem;
 }
 .rc-modal-content .modal-body p {
   font-size: 0.92rem;
@@ -782,30 +817,12 @@ body[data-page="map"] .btn:hover {
   color: var(--ink-mid);
   margin-bottom: 1rem;
 }
-.rc-modal-content .modal-body .card-terms {
-  font-size: 0.8rem;
-  color: var(--ink-dim);
-}
-.rc-modal-content .modal-body .card-action-link {
-  display: inline-block;
-  margin-top: 0.8rem;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.65rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--teal);
-  text-decoration: none;
-  border-bottom: 1px solid rgba(var(--teal-rgb), 0.4);
-  padding-bottom: 0.15rem;
-}
-.rc-modal-content .modal-body .card-action-link:hover {
-  border-bottom-color: var(--teal);
-}
+.rc-modal-content .modal-body .card-terms { font-size: .85rem; color: var(--ink-mid); }
+.rc-modal-content .card-terms strong { display: block; font: 600 .78rem var(--font-sans); }
 .rc-modal-content .card-tags {
   border-top: none;
-  border-bottom: 1px dashed rgba(var(--copper-rgb), 0.10);
-  margin: 0 0 1.6rem;
-  padding: 0 0 1rem;
+  margin: 0 0 1.2rem;
+  padding: 0;
 }
 /* Profile flavor */
 .rc-modal-content .modal-profile-section {
@@ -1081,6 +1098,7 @@ body.rc-modal-locked { overflow: hidden; }
   <script src="/logo-canvas.js"></script>
   <script src="/canvas.js"></script>
   <script src="/data-state.js"></script>
+  <script src="/contribution-links.js"></script>
   <script src="/script.js"></script>
 
   <script>
@@ -1140,28 +1158,41 @@ body.rc-modal-locked { overflow: hidden; }
           c.stage ? '<span class="experiment-stage">' + escapeHtml(c.stage) + "</span>" : ""
         ].filter(Boolean).join("");
 
-        var termsHtml = c.terms
-          ? '<p class="card-terms"><strong>Terms:</strong> ' + escapeHtml(c.terms) + "</p>"
-          : "";
-
-        return (
-          '<article class="commons-card" data-type="' + type + '" data-stage="' + stage + '">' +
-            '<div class="card-header">' +
-              '<div class="card-header-text">' +
-                '<h3 class="card-name">' + escapeHtml(c.title) + "</h3>" +
-                (c.description
-                  ? '<span class="card-teaser">' + escapeHtml(c.description) + "</span>"
-                  : "") +
-                '<span class="card-contributor">Contributed by ' + contributorsHtml + "</span>" +
-                '<div class="card-tags">' + tagsHtml + "</div>" +
-              "</div>" +
-              '<button class="card-toggle" aria-label="Open details">&rarr;</button>' +
-            "</div>" +
-            '<div class="card-body-wrap"><div class="card-body"><div class="card-body-inner">' +
-              termsHtml +
-            "</div></div></div>" +
-          "</article>"
-        );
+        const card = document.createElement("article");
+        card.className = "commons-card";
+        card.dataset.type = type;
+        card.dataset.stage = stage;
+        card.innerHTML =
+          '<div class="card-header"><div class="card-header-text">' +
+            '<h3 class="card-name">' + escapeHtml(c.title) + '</h3>' +
+            '<span class="card-contributor">Contributed by ' + contributorsHtml + '</span>' +
+            '<div class="card-tags">' + tagsHtml + '</div>' +
+            '<div class="card-actions"><button type="button" class="card-details">Details <span aria-hidden="true">&rarr;</span></button></div>' +
+          '</div></div>' +
+          '<div class="card-body-wrap"><div class="card-body-inner"></div></div>';
+        const actions = card.querySelector(".card-actions");
+        actions.querySelector("button").setAttribute("aria-label", "Details for " + c.title);
+        const body = card.querySelector(".card-body-inner");
+        const resources = ContributionLinks.resources(c.links);
+        if (resources.firstChild) {
+          actions.prepend(resources.firstChild.cloneNode(true));
+          body.append(resources);
+        }
+        if (c.description) {
+          const teaser = document.createElement("span");
+          teaser.className = "card-teaser";
+          teaser.append(ContributionLinks.inline(c.description));
+          card.querySelector(".card-name").after(teaser);
+        }
+        if (c.terms) {
+          const terms = document.createElement("p");
+          terms.className = "card-terms";
+          const heading = document.createElement("strong");
+          heading.textContent = "Terms";
+          terms.append(heading, ContributionLinks.inline(c.terms));
+          body.append(terms);
+        }
+        return card;
       }
 
       var status = document.getElementById("commons-status");
@@ -1173,7 +1204,7 @@ body.rc-modal-locked { overflow: hidden; }
           : state.status === "empty" ? "No contributions are published yet. Check back soon."
           : state.status === "error" ? "We couldn't load the commons library. Please try again."
           : state.items.length + (state.items.length === 1 ? " contribution in the library." : " contributions in the library.");
-        grid.innerHTML = state.items.map(renderCard).join("");
+        grid.replaceChildren(...state.items.map(renderCard));
         document.getElementById("commons-no-matches").hidden = true;
         if (typeof window.applyCommonsFilter === "function") window.applyCommonsFilter();
       });
